@@ -2,7 +2,7 @@
 
 Thistle Post (working title) is a letter-sorting puzzle game for phones. Thistle, a Highland cow postie, delivers the mail across a chain of tidal isles, and you can write decorated letters to your friends.
 
-**Play the current build:** https://claude.ai/artifact/TLShda5yoy2vQT2vCvufs2 (a private page for now; the same game is `index.html` in this repo).
+**Play it:** https://fourier18.github.io/thistle-post/
 
 ## How to play
 
