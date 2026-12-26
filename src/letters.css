@@ -1,0 +1,185 @@
+/* Letters UI (Writing Desk, sending, opening, Letterbox). OWNER: agent D.
+   Uses the game's one colour scheme (core.js vars) and C's .btn / .chip styles; loads after styles.css.
+   Every label fits its control (data-fit), text 13 px or larger, touch targets 44 px or more. */
+
+.ssl {
+  position: absolute; inset: 0; z-index: 4; display: none; flex-direction: column; pointer-events: auto;
+  color: var(--ink); font-family: var(--font-game, "Fredoka", system-ui, sans-serif);
+  background: var(--guilloche), radial-gradient(130% 70% at 50% 0%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, var(--sky) 0%, var(--sea) 55%, var(--sea-deep) 100%);
+}
+.ssl.open { display: flex; }
+.ssl * { box-sizing: border-box; }
+.ssl input, .ssl textarea { font-family: var(--font-game, "Fredoka", system-ui, sans-serif); }
+
+/* ---------- head and foot: postal navy bars with a gilt trim ---------- */
+.ssl-head, .ssl-foot {
+  position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; color: #fff;
+  padding-left: calc(8px + var(--safe-l, 0px)); padding-right: calc(8px + var(--safe-r, 0px));
+  background: var(--guilloche), linear-gradient(180deg, #16307C 0%, var(--ink) 55%, var(--navy-lo, #06113A) 100%);
+  box-shadow: 0 0 0 1px rgba(3, 8, 30, 0.9), 0 6px 18px rgba(3, 8, 30, 0.35);
+  z-index: 3;
+}
+.ssl-head { padding-top: calc(6px + var(--safe-t, 0px)); padding-bottom: 9px; min-height: 60px; }
+.ssl-head::after, .ssl-foot::before { content: ""; position: absolute; left: 0; right: 0; height: 4px; background: var(--gilt); pointer-events: none; }
+.ssl-head::after { bottom: 0; }
+.ssl-foot::before { top: 0; }
+.ssl-foot { flex-direction: column; align-items: stretch; padding-top: 10px; padding-bottom: calc(8px + var(--safe-b, 0px)); }
+.ssl-foot.empty { display: none; }
+.ssl-row { display: flex; gap: 8px; align-items: stretch; min-width: 0; width: 100%; }
+.ssl-row + .ssl-row { margin-top: 8px; }
+.ssl .grow1 { flex: 1 1 0; min-width: 0; }
+.ssl .grow2 { flex: 2 1 0; min-width: 0; }
+.ssl-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ssl-h1 {
+  margin: 0; font-size: 21px; font-weight: 700; line-height: 1.15; color: #fff; max-width: 100%;
+  white-space: nowrap; overflow: hidden; --ol: var(--ink);
+  text-shadow: -1.4px -1.4px 0 var(--ol), 1.4px -1.4px 0 var(--ol), -1.4px 1.4px 0 var(--ol), 1.4px 1.4px 0 var(--ol), 0 2.4px 0 var(--ol);
+}
+.ssl-sub { font-size: 15px; font-weight: 600; color: var(--gold-hi); line-height: 1.2; max-width: 100%; white-space: nowrap; overflow: hidden; }
+.ssl-top-btn { flex: 0 0 auto; min-height: 44px; padding: 4px 14px; font-size: 16px; }
+.ssl-top-space { flex: 0 0 auto; width: 4px; }
+
+/* buttons: C's .btn look; the label stays on one line and is fitted */
+.ssl .ssl-btn { min-height: 50px; min-width: 0; font-size: 17px; }
+.ssl .ssl-btn .btn-text { width: 100%; }
+.ssl .ssl-btn .btn-label, .ssl .ssl-btn .btn-sub { display: block; width: 100%; white-space: nowrap; overflow: hidden; }
+.ssl .ssl-btn .btn-sub { font-size: 14px; }
+.ssl-btn-wide { width: 100%; margin-top: 10px; }
+
+/* ---------- body ---------- */
+.ssl-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 10px calc(10px + var(--safe-r, 0px)) 16px calc(10px + var(--safe-l, 0px));
+}
+.ssl-sec, .ssl-card {
+  position: relative; margin: 12px 4px; padding: 10px 12px 12px; border-radius: 12px; color: var(--ink);
+  background: radial-gradient(120% 70% at 50% 0%, #FFFFFF 0%, var(--paper) 60%, #FFF3D6 100%);
+  box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink), 0 7px 14px rgba(3, 8, 30, 0.35);
+}
+.ssl-center { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ssl-h2 {
+  margin: 2px 0 8px; padding-bottom: 4px; font-size: 18px; font-weight: 700; color: var(--red); line-height: 1.2;
+  background: linear-gradient(90deg, var(--gold), rgba(255, 194, 26, 0)) bottom left / 100% 2px no-repeat;
+}
+.ssl-text { margin: 8px 0; font-size: 16px; line-height: 1.35; color: var(--ink); }
+.ssl-small { margin: 6px 0; font-size: 15px; color: var(--ink-soft, #2A3D78); }
+.ssl-empty { margin: 4px 0; font-size: 16px; color: var(--ink-soft, #2A3D78); }
+.ssl-label { display: block; margin: 6px 0 4px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.ssl-input {
+  display: block; width: 100%; padding: 9px 10px; font-size: 17px; line-height: 1.3; color: var(--ink);
+  background: #FFFFFF; border: 2px solid var(--sea-deep); border-radius: 8px; resize: vertical; outline: none;
+}
+.ssl-input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255, 194, 26, 0.7); }
+.ssl-count { margin-top: 3px; font-size: 15px; font-weight: 600; color: var(--sea-deep); text-align: right; }
+.ssl-count.full { color: var(--red); }
+.ssl-warn { font-size: 15px; font-weight: 600; color: var(--red-lo, #9E0620); }
+.ssl-warn:empty { display: none; }
+.ssl-codebox {
+  display: block; width: 100%; padding: 8px 10px; font: 600 15px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color: var(--ink); background: #FFFFFF; border: 2px dashed var(--red); border-radius: 8px; resize: none;
+  word-break: break-all; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all;
+}
+.ssl-pic, .ssl-envpic { display: block; max-width: 100%; }
+.ssl-envpic { margin: 0 auto; }
+
+/* ---------- the desk ---------- */
+.ssl-desk-top {
+  position: sticky; top: -10px; z-index: 2; margin: -10px -10px 0; padding: 10px 10px 8px;
+  background: linear-gradient(180deg, var(--sky) 0%, var(--sea) 100%);
+  box-shadow: 0 6px 10px rgba(3, 8, 30, 0.25);
+}
+.ssl[data-screen="desk"] .ssl-desk-top.msg { position: static; }
+.ssl-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 10px; padding: 4px 5px 10px; }
+.ssl .ssl-step { min-height: 44px; padding: 3px 6px; font-size: 16px; }
+.ssl .ssl-step .btn-label { text-align: center; }
+.ssl-preview {
+  height: clamp(112px, 20vh, 230px); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink), 0 6px 12px rgba(3, 8, 30, 0.35);
+}
+.ssl-preview-canvas { display: block; width: 100%; height: 100%; }
+.ssl-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 9px; }
+.ssl-choice {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 64px;
+  padding: 6px 10px; margin: 0; text-align: left; color: var(--ink); font: inherit; font-family: var(--font-game, "Fredoka", sans-serif);
+  background: #FFFFFF; border: 2px solid var(--sea-deep); border-radius: 10px; cursor: pointer;
+  box-shadow: 0 3px 0 rgba(3, 8, 30, 0.35); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.ssl-choice:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(3, 8, 30, 0.35); }
+.ssl-choice:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+.ssl-choice.chosen { background: linear-gradient(180deg, #FFFBE0, #FFF0B0); border-color: var(--red); box-shadow: 0 0 0 3px var(--gold), 0 3px 0 rgba(3, 8, 30, 0.35); }
+.ssl-choice.locked { cursor: default; border-style: dashed; background: #EEF6FF; }
+.ssl-choice.locked .ssl-swatch { opacity: 0.55; }
+.ssl-swatch { width: 72px; height: 50px; display: block; }
+.ssl-choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.ssl-choice-name { font-size: 17px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.ssl-choice-sub { font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--sea-deep); overflow-wrap: anywhere; }
+.ssl-choice.locked .ssl-choice-sub { color: var(--ink-soft, #2A3D78); }
+.ssl-ribbon {
+  grid-column: 1 / -1; justify-self: stretch; text-align: center; max-width: 100%; margin: 0 -4px -2px; padding: 1px 8px; font-size: 15px; font-weight: 700; line-height: 1.3;
+  color: var(--ink); white-space: nowrap; overflow: hidden; border-radius: 3px;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold)); box-shadow: 0 0 0 1.5px var(--ink);
+}
+.ssl-choice-state {
+  justify-self: end; max-width: 78px; padding: 4px 9px; font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden;
+  color: #FFFFFF; background: var(--sea-deep); border-radius: 999px; box-shadow: 0 0 0 1.5px var(--ink);
+}
+.ssl-choice:not(.chosen):not(.locked) .ssl-choice-state { background: #FFFFFF; color: var(--sea-deep); box-shadow: 0 0 0 1.5px var(--sea-deep); }
+.ssl-choice.chosen .ssl-choice-state { background: var(--red); box-shadow: 0 0 0 1.5px var(--gold); }
+.ssl-chips { display: flex; flex-wrap: wrap; gap: 10px 10px; padding: 4px; }
+.ssl .ssl-chip { flex: 0 1 auto; min-height: 46px; padding: 4px 15px; font-size: 16px; max-width: 100%; }
+
+/* ---------- opening and reading ---------- */
+.ssl-ribbon-title {
+  position: relative; margin: 10px -4px 6px; padding: 7px 26px 9px; font-size: 20px; font-weight: 700; line-height: 1.2; color: #fff; --ol: #4A0010;
+  text-shadow: -1.4px -1.4px 0 var(--ol), 1.4px -1.4px 0 var(--ol), -1.4px 1.4px 0 var(--ol), 1.4px 1.4px 0 var(--ol), 0 2.4px 0 var(--ol);
+  background: linear-gradient(180deg, var(--gold-hi) 0 3px, transparent 3px calc(100% - 3px), var(--gold) calc(100% - 3px)),
+    linear-gradient(180deg, var(--red-hi) 0%, var(--red) 55%, var(--red-lo, #9E0620) 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
+}
+.ssl-from { margin: 10px 0 2px; font-size: 18px; font-weight: 600; color: var(--ink); max-width: 100%; overflow-wrap: anywhere; }
+.ssl-from-name { font-family: "Caveat", "Segoe Print", cursive; font-size: 30px; font-weight: 700; color: var(--red-lo, #9E0620); }
+.ssl-letter-wrap { display: flex; flex-direction: column; align-items: center; padding: 4px 0 10px; }
+.ssl-paper {
+  position: relative; width: min(100%, 380px); height: min(64vh, 500px); min-height: 300px; margin: 6px auto 0;
+  filter: drop-shadow(0 10px 16px rgba(3, 8, 30, 0.45)) drop-shadow(0 0 1px rgba(3, 8, 30, 0.9));
+  transform-origin: 50% 100%;
+}
+.ssl-paper.unfold { animation: ssl-unfold 0.9s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes ssl-unfold {
+  0% { transform: perspective(900px) rotateX(78deg) scaleY(0.35) translateY(30%); opacity: 0.3; }
+  45% { transform: perspective(900px) rotateX(38deg) scaleY(0.75); opacity: 1; }
+  75% { transform: perspective(900px) rotateX(-6deg) scaleY(1.02); }
+  100% { transform: none; opacity: 1; }
+}
+.ssl-paper-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ssl-paper-text {
+  position: absolute; top: 9%; bottom: 8%; left: 10%; right: 10%; overflow: hidden;
+  display: flex; flex-direction: column; color: var(--ink); font-size: 24px; line-height: 1.25; font-weight: 600;
+}
+.ssl-paper-msg { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.ssl-paper-sig { margin-top: 0.5em; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+.ssl-paper-date { align-self: flex-end; margin-bottom: 0.3em; font-family: var(--font-game, "Fredoka", sans-serif); font-size: 15px; font-weight: 600; color: var(--sea-deep); }
+.ssl-safety {
+  max-width: 380px; margin: 14px auto 4px; padding: 7px 12px; font-size: 15px; font-weight: 600; line-height: 1.3; text-align: center;
+  color: var(--ink); background: #FFFFFF; border-radius: 10px; box-shadow: 0 0 0 2px var(--gold), 0 0 0 3.5px var(--ink);
+}
+.ssl-letter-wrap > .ssl-small { color: #FFFFFF; font-weight: 600; text-shadow: 0 1.5px 0 var(--ink); }
+.ssl-viewonly { list-style: none; margin: 4px 0; padding: 0; width: min(100%, 380px); display: flex; flex-direction: column; gap: 6px; }
+.ssl-viewonly-item { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 10px; background: var(--paper); box-shadow: 0 0 0 2px var(--berry); }
+.ssl-viewonly-name { font-size: 16px; font-weight: 700; }
+.ssl-viewonly-note { font-size: 15px; font-weight: 600; color: var(--berry); }
+
+/* ---------- letterbox ---------- */
+.ssl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ssl-item {
+  display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 6px 8px; background: #FFFFFF; border: 2px solid var(--sea-deep); border-radius: 10px; box-shadow: 0 3px 0 rgba(3, 8, 30, 0.3);
+}
+.ssl-item-pic { width: 62px; height: 44px; display: block; }
+.ssl-item-text { display: flex; flex-direction: column; min-width: 0; }
+.ssl-item-name { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.ssl-item-date { font-size: 15px; font-weight: 600; color: var(--sea-deep); white-space: nowrap; overflow: hidden; }
+.ssl .ssl-item-btn { min-height: 44px; min-width: 76px; padding: 4px 14px; }
+
+.reduced-motion .ssl-paper.unfold { animation: none; }
