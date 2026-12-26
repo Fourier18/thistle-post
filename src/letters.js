@@ -279,6 +279,20 @@
     return null;
   }
 
+  // Once a letter from the address has been opened, take '#letter=' out of the address (history.replaceState, no reload)
+  // so a reload or a bookmark doesn't open it again. Returns true when it removed one. Never throws.
+  function clearLetterParam() {
+    const g = globalThis;
+    try {
+      const loc = g.location, h = loc && loc.hash;
+      if (!h || !/(?:^#|&)letter=/.test(h)) return false;
+      const rest = h.replace(/^#/, '').split('&').filter(p => p && !/^letter=/.test(p)).join('&');
+      const url = (loc.pathname || '') + (loc.search || '') + (rest ? '#' + rest : '');
+      if (g.history && typeof g.history.replaceState === 'function') { g.history.replaceState(g.history.state, '', url || '.'); return true; }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   // A fresh puzzle seed for a new letter.
   function newSeed() {
     try { const a = new Uint32Array(1); globalThis.crypto.getRandomValues(a); return a[0]; }
@@ -295,7 +309,7 @@
   SS.letters = {
     VERSION, SIG_MAX, MSG_MAX, MAX_LINES, MAX_BYTES, MAX_CODE, MASK,
     encode, decode, sanitize, isReservedSig, byteLen, cutBytes, extractCode,
-    makeLink, readLetterParam, newSeed, dayLabel,
+    makeLink, readLetterParam, clearLetterParam, newSeed, dayLabel,
     SAFETY_LINE: 'Written by whoever sent you this link. Anyone with the link can read it.',
     _b64: { toB64url, fromB64url }
   };

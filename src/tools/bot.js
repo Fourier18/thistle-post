@@ -4,9 +4,12 @@
    knows what a player sees: covered letters are visible (dimmed), but face-down letters and the letters
    inside a parcel stack are unknown until they come free. With probability `slip` a move is a random
    (non-fatal) free letter; from level 16 the bot spends its one free Undo on its first slip.
+   The gull (def.gull, levels 46+; agent E): landed by the same seeded rule as rules.tap (SS.rules._gullChoose),
+   after every 10th letter tap made while it is away. The bot plays as if the gull weren't there, and when the
+   letter it wants is under the gull it spends one tap shooing it first (counted in taps and shoos).
 
-   API:  rate(def, {plays, seed, slip, undo}) -> {win, wins, plays, medianTaps, medianPeak}
-         play(def, rng, {slip, undo, cmp}) -> {won, taps, peak}
+   API:  rate(def, {plays, seed, slip, undo}) -> {win, wins, plays, medianTaps, medianPeak, medianShoos}
+         play(def, rng, {slip, undo, cmp, trace}) -> {won, taps, peak, shoos, path?}   (trace: path of letter ids, 'shoo' marks)
    CLI:  node tools/bot.js <level number> [plays]   (rates a level from levels.js) */
 'use strict';
 const path = require('path');
@@ -28,11 +31,15 @@ function play(def, rng, opts) {
   reveal();
   const slip = opts.slip == null ? SLIP : opts.slip;
   let undoLeft = opts.undo ? 1 : 0;
-  let taps = 0, peak = 0;
+  let taps = 0, peak = 0, shoos = 0;
+  const gullOn = !!(def.gull && !def.noFail);
+  let gull = -1, gullTaps = 0, gullN = 0;
+  const trace = opts.trace ? [] : null;
   const freeSeal = new Int16Array(8);
+  const done = (won, extra) => Object.assign({ won: won, taps: taps, peak: peak, shoos: shoos }, trace ? { path: trace } : {}, extra || {});
   while (eng.left > 0) {
     const free = eng.freeList();
-    if (!free.length) return { won: false, taps: taps, peak: peak, stuck: true };
+    if (!free.length) return done(false, { stuck: true });
     for (let k = 0; k < 8; k++) freeSeal[k] = 0;
     for (const i of free) freeSeal[s[i]]++;
     let best = -1, bestSc = -Infinity;
@@ -63,13 +70,24 @@ function play(def, rng, opts) {
         else pick = alt;
       }
     }
+    if (pick === gull) { taps++; shoos++; gull = -1; gullTaps = 0; if (trace) trace.push('shoo'); }
     const rec = eng.take(pick);
     taps++;
+    if (trace) trace.push(pick);
     if (eng.len + (rec.bundled ? 3 : 0) > peak) peak = eng.len + (rec.bundled ? 3 : 0);
-    if (rec.fail) return { won: false, taps: taps, peak: peak };
+    if (rec.fail) return done(false);
     reveal();
+    if (gullOn && gull < 0 && eng.left > 0) {
+      gullTaps = Math.min(10, gullTaps + 1);
+      if (gullTaps >= 10) {
+        const fl = eng.freeList(), cands = [], freeBy = new Int16Array(8);
+        for (const i of fl) { freeBy[s[i]]++; if (!eng.st[i]) cands.push(i); }
+        const g = R._gullChoose(def, gullN, cands, i => s[i], si => eng.cnt[si], si => freeBy[si]);
+        if (g != null) { gull = g; gullTaps = 0; gullN++; }
+      }
+    }
   }
-  return { won: true, taps: taps, peak: peak };
+  return done(true);
 }
 
 function median(a) { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; }
@@ -80,13 +98,13 @@ function rate(def, opts) {
   const rng = SS.util.rng((opts.seed == null ? 12345 : opts.seed) >>> 0);
   const cmp = R._compile(def);
   let wins = 0;
-  const taps = [], peaks = [];
+  const taps = [], peaks = [], shoos = [];
   for (let k = 0; k < plays; k++) {
     const r = play(def, rng, { slip: opts.slip, undo: opts.undo, cmp: cmp });
-    if (r.won) { wins++; peaks.push(r.peak); }
+    if (r.won) { wins++; peaks.push(r.peak); shoos.push(r.shoos); }
     taps.push(r.taps);
   }
-  return { win: wins / plays, wins: wins, plays: plays, medianTaps: median(taps), medianPeak: median(peaks) };
+  return { win: wins / plays, wins: wins, plays: plays, medianTaps: median(taps), medianPeak: median(peaks), medianShoos: median(shoos) };
 }
 
 module.exports = { play: play, rate: rate, SLIP: SLIP };

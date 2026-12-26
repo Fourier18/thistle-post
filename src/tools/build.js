@@ -1,12 +1,13 @@
 // Builds dist/index.html from the source files. Usage: node tools/build.js  (run from src/)
 const fs = require('fs'), path = require('path');
 const src = path.resolve(__dirname, '..');
-const order = ['core.js', 'seals.js', 'settings.js', 'rules.js', 'levels.js', 'daily.js', 'stationery.js', 'letters.js',
+const order = ['core.js', 'art.js', 'seals.js', 'settings.js', 'rules.js', 'levels.js', 'daily.js', 'stationery.js', 'letters.js',
   'audio.js', 'share.js', 'render.js', 'meta.js', 'ui.js', 'letters-ui.js', 'log.js', 'main.js'];
 const cssFiles = ['styles.css', 'letters.css'];
 const read = f => fs.existsSync(path.join(src, f)) ? fs.readFileSync(path.join(src, f), 'utf8') : (console.warn('missing ' + f), '');
 const css = cssFiles.map(read).join('\n');
-const js = order.map(f => '/* ---- ' + f + ' ---- */\n' + read(f)).join('\n');
+const manifest = fs.existsSync(path.join(src, 'art', 'manifest.json')) ? fs.readFileSync(path.join(src, 'art', 'manifest.json'), 'utf8') : '{}';
+const js = '/* ---- art manifest ---- */\nglobalThis.SS = globalThis.SS || {}; SS.ART_MANIFEST = ' + JSON.stringify(JSON.parse(manifest)) + ';\n' + order.map(f => '/* ---- ' + f + ' ---- */\n' + read(f)).join('\n');
 if (js.includes('</script')) throw new Error('a source file contains </script');
 const html = `<!DOCTYPE html>
 <html lang="en">
@@ -36,5 +37,8 @@ ${js}
 `;
 fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(src, 'dist', 'index.html'), html);
+// copy the art pack beside the page
+const artSrc = path.join(src, 'art'), artDst = path.join(src, 'dist', 'art');
+if (fs.existsSync(artSrc)) { fs.mkdirSync(artDst, { recursive: true }); for (const f of fs.readdirSync(artSrc)) if (f !== 'manifest.json') fs.copyFileSync(path.join(artSrc, f), path.join(artDst, f)); }
 const gz = require('zlib').gzipSync(html).length;
 console.log('dist/index.html', html.length, 'bytes,', gz, 'gzipped');

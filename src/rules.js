@@ -4,11 +4,19 @@
 
    Board: half-cell grid. An envelope at (x, y) covers cells x..x+1, y..y+1. A letter is covered when a
    letter still on the table with a higher z shares one of its cells. Public state is treated as immutable:
-   every change returns new objects. The solver works on a small mutable engine (compile + engine below). */
+   every change returns new objects. The solver works on a small mutable engine (compile + engine below).
+
+   The gull (levels 46+, def.gull true; build 2, agent E): after every 10th letter tap made while the gull is away,
+   it lands on one free table letter, picked by a seeded rule from the def's seed and the landing number, so a
+   replay of the same taps lands it on the same letters. That letter can't be taken until one tap on it shoos the
+   gull (tap() then returns {shooed: true}; no slot used, no letter moves). It never lands on the last free letter
+   of a seal that would finish a bundle in the satchel. The solver, canStillWin and Undo need nothing extra:
+   a shoo is always possible, so the gull never changes whether a table can be won. */
 (function (SS) {
   'use strict';
 
   const DEFAULT_CAP = 7;
+  const GULL_EVERY = 10;   // letter taps (made while the gull is away) between landings
   const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 
   // ------------------------------------------------------------------ geometry
@@ -32,8 +40,52 @@
     for (const L of letters) if (L.hidden && !coveredIn(letters, L)) L.hidden = false;
     return {
       def: def, cap: def.cap || DEFAULT_CAP, letters: letters, satchel: [], strip: [],
-      bundles: 0, taps: 0, peak: 0, cutSeals: {}, won: false, failed: false
+      bundles: 0, taps: 0, peak: 0, cutSeals: {}, won: false, failed: false,
+      gull: gullLevel(def) ? { on: null, taps: 0, n: 0 } : null
     };
+  }
+  function gullLevel(def) { return !!(def && def.gull && !def.noFail); }
+
+  // ------------------------------------------------------------------ the gull
+  // gull state: null on levels without it; else {on: letter id | null, taps: letter taps since it left (0..10),
+  // n: landings so far}. Shared by tap() and the bot (tools/bot.js), so both land it on the same letters.
+  function isGulled(state, id) { return !!(state && state.gull && state.gull.on === id); }
+  // cands: ids of free letters on the table (not in the strip), ascending. sealOf(id) -> seal;
+  // inSatchel(seal) -> count; freeOfSeal(seal) -> free letters of that seal (table + strip). Returns id or null.
+  function gullChoose(def, landing, cands, sealOf, inSatchel, freeOfSeal) {
+    const ok = [];
+    for (const id of cands) {
+      const s = sealOf(id);
+      if (inSatchel(s) === 2 && freeOfSeal(s) <= 1) continue;   // the last free letter that would finish a bundle
+      ok.push(id);
+    }
+    if (!ok.length) return null;
+    const seed = ((def && (def.gullSeed != null ? def.gullSeed : def.seed)) >>> 0) || 0x6A11;
+    const r = SS.util.rng((seed ^ Math.imul(landing + 1, 0x9E3779B1)) >>> 0)();
+    return ok[Math.floor(r * ok.length)];
+  }
+  function gullPick(state) {
+    const cands = [], freeBy = {}, cnt = satchelCounts(state);
+    for (const L of state.letters) {
+      if (!isFree(state, L.id)) continue;
+      freeBy[L.s] = (freeBy[L.s] || 0) + 1;
+      if (!L.inStrip) cands.push(L.id);
+    }
+    return gullChoose(state.def, state.gull.n, cands, id => state.letters[id].s, s => cnt[s] || 0, s => freeBy[s] || 0);
+  }
+  // after a letter tap: count it while the gull is away; on the 10th, land (if any letter may take it)
+  function gullAfterTap(next) {
+    const g = next.gull;
+    if (!g || g.on != null) return { gull: g, landed: null };
+    const taps = Math.min(GULL_EVERY, g.taps + 1);
+    if (taps < GULL_EVERY || next.won || next.failed) return { gull: { on: null, taps: taps, n: g.n }, landed: null };
+    const pick = gullPick(Object.assign({}, next, { gull: { on: null, taps: taps, n: g.n } }));
+    if (pick == null) return { gull: { on: null, taps: taps, n: g.n }, landed: null };   // tries again after the next tap
+    return { gull: { on: pick, taps: 0, n: g.n + 1 }, landed: pick };
+  }
+  function shoo(state, id) {
+    const next = Object.assign({}, state, { gull: { on: null, taps: 0, n: state.gull.n } });
+    return { state: next, shooed: true, gull: null, bundle: null, revealed: [], cut: [], slidBack: [], won: false, failed: false };
   }
 
   function isFree(state, id) {
@@ -73,6 +125,7 @@
 
   function tap(state, id) {
     if (state.won || state.failed || !isFree(state, id)) return null;
+    if (isGulled(state, id)) return shoo(state, id);
     const letters = state.letters.slice();
     const L = Object.assign({}, letters[id]);
     letters[id] = L;
@@ -119,9 +172,12 @@
     }
     const next = {
       def: state.def, cap: state.cap, letters: letters, satchel: satchel, strip: strip,
-      bundles: bundles, taps: taps, peak: peak, cutSeals: cutSeals, won: won, failed: failed
+      bundles: bundles, taps: taps, peak: peak, cutSeals: cutSeals, won: won, failed: failed,
+      gull: state.gull === undefined ? null : state.gull
     };
-    return { state: next, bundle: bundle, revealed: revealed, cut: cut, slidBack: slidBack, won: won, failed: failed };
+    const ga = gullAfterTap(next);
+    next.gull = ga.gull;
+    return { state: next, shooed: false, gull: ga.landed, bundle: bundle, revealed: revealed, cut: cut, slidBack: slidBack, won: won, failed: failed };
   }
 
   function withPatch(state, patch) { return Object.assign({}, state, patch); }
@@ -142,7 +198,7 @@
     const freeBy = {};
     const strip = new Set(state.strip);
     for (const L of state.letters) {
-      if (L.hidden || !isFree(state, L.id)) continue;
+      if (L.hidden || !isFree(state, L.id) || isGulled(state, L.id)) continue;
       (freeBy[L.s] = freeBy[L.s] || []).push(L);
     }
     let best = null;
@@ -162,8 +218,11 @@
     const n = def.letters.length;
     let hidden = 0;
     for (const l of def.letters) if (l.hidden) hidden++;
-    return n * (0.8 + 0.12 * def.types) + 1.5 * hidden;
+    let t = n * (0.8 + 0.12 * def.types) + 1.5 * hidden;
+    if (gullLevel(def)) t += 0.8 * gullShoos(def);   // a shoo is a plain tap: 0.8 s each, at most one per 10 letters
+    return t;
   }
+  function gullShoos(def) { return gullLevel(def) ? Math.floor((def.letters.length - 1) / GULL_EVERY) : 0; }
 
   // ------------------------------------------------------------------ fast engine (solver, canStillWin, bot)
   // compile(def): static cover graph. covers[i] = letters i covers; coverers[i] = letters covering i.
@@ -347,12 +406,12 @@
   }
 
   SS.rules = {
-    DEFAULT_CAP: DEFAULT_CAP,
-    create: create, isFree: isFree, isTapTarget: isTapTarget, seen: seen, tap: tap,
+    DEFAULT_CAP: DEFAULT_CAP, GULL_EVERY: GULL_EVERY,
+    create: create, isFree: isFree, isTapTarget: isTapTarget, seen: seen, tap: tap, isGulled: isGulled, gullShoos: gullShoos,
     returnToSender: returnToSender, extraSlot: extraSlot, nose: nose,
     isWon: isWon, isFailed: isFailed, freeIds: freeIds, satchelCounts: satchelCounts,
     solve: solve, canStillWin: canStillWin, humanTime: humanTime,
     // for tools (bot, generator, tests); not part of the UI contract
-    _compile: compile, _Engine: Engine, _search: search, _overlaps: overlaps
+    _compile: compile, _Engine: Engine, _search: search, _overlaps: overlaps, _gullChoose: gullChoose
   };
 })(globalThis.SS = globalThis.SS || {});

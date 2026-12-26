@@ -352,7 +352,16 @@
     [11, 14].forEach((s, i) => tone({ f: df(s), t: t + 0.6 + i * 0.1, a: 0.004, d: 0.6, g: 0.035, send: 0.4 }));
   }
 
+  // gull (overseer, build 2): a cheeky two-note squawk on landing, a quick wing flutter when shooed
+  function sGull(t) {
+    tone({ f: 1500, f2: 900, glide: 0.12, t, type: 'sawtooth', a: 0.004, d: 0.14, g: 0.04 });
+    tone({ f: 1650, f2: 1000, glide: 0.14, t: t + 0.17, type: 'sawtooth', a: 0.004, d: 0.18, g: 0.045 });
+  }
+  function sShoo(t) {
+    for (let i = 0; i < 5; i++) noise({ t: t + i * 0.045, a: 0.002, d: 0.035, g: 0.06, type: 'bandpass', f: 900 + i * 180, Q: 1.1 });
+  }
   const SOUNDS = {
+    gull: sGull, shoo: sShoo,
     tap: sTap, wiggle: sWiggle, reveal: sReveal, bundle: sBundle, cut: sCut, slideBack: sSlideBack, win: sWin,
     fail: sFail, booster: sBooster, button: sButton, delivery: sDelivery, sealCrack: sSealCrack,
     letterSent: sLetterSent, letterOpened: sLetterOpened,
@@ -791,6 +800,8 @@
       const on = (ev, fn) => SS.bus.on(ev, fn);
       on('tap', d => { play('tap', d); buzz('tap'); });
       on('wiggle', d => play('wiggle', d));
+      on('gull', d => play('gull', d));
+      on('shoo', d => play('shoo', d));
       on('reveal', d => play('reveal', d));
       on('bundle', d => { play('bundle', d); setTimeout(() => buzz('bundle'), 130); });
       on('cut', d => play('cut', d));

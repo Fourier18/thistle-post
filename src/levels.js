@@ -1,4 +1,4 @@
-/* Levels 1-45 and the 40 sealed-letter puzzles. Build agent A.
+/* Levels 1-60 and the 40 sealed-letter puzzles. Build agent A (1-45), agent E (46-60 and the gull, build 2).
    Every table is rebuilt in code from a short record (seed + dials) by the deterministic builder below,
    the same builder tools/gen-levels.js used when it picked, solved and bot-rated each record offline.
    Letter ids are in the order of one winning solution, so def.solution is [0, 1, ..., n-1].
@@ -267,8 +267,9 @@
   }
 
   // ------------------------------------------------------------------ schedule (bands, pieces, tide ladder)
-  const SPIKES = { 9: 1, 14: 1, 19: 1, 24: 1, 30: 1, 35: 1, 40: 1, 45: 1 };
-  const BREATHERS = { 10: 1, 15: 1, 20: 1, 25: 1, 31: 1, 41: 1 };
+  const SPIKES = { 9: 1, 14: 1, 19: 1, 24: 1, 30: 1, 35: 1, 40: 1, 45: 1, 50: 1, 55: 1, 60: 1 };
+  const BREATHERS = { 10: 1, 15: 1, 20: 1, 25: 1, 31: 1, 41: 1, 51: 1, 56: 1 };
+  const GULL_FROM = 46;   // levels 46+ have the gull (def.gull true); 46 is its demo
   function schedule(n) {
     const band = n <= 3 ? 'tutorial' : n <= 15 ? 'easy' : n <= 30 ? 'normal' : 'hard';
     let role = n <= 3 ? 'tutorial' : SPIKES[n] ? 'spike' : BREATHERS[n] ? 'breather' : 'core';
@@ -276,7 +277,8 @@
     if (n === 16) { role = 'demo'; intro = 'facedown'; }
     if (n === 26) { role = 'demo'; intro = 'stack'; }
     if (n === 36) { role = 'demo'; intro = 'twine'; }
-    if (n === 17 || n === 18 || n === 27 || n === 28 || n === 37 || n === 38) role = 'practice';
+    if (n === GULL_FROM) { role = 'demo'; intro = 'gull'; }
+    if (n === 17 || n === 18 || n === 27 || n === 28 || n === 37 || n === 38 || n === 47 || n === 48) role = 'practice';
     const quiet = role === 'demo' || role === 'practice';
     const tideKind = n <= 10 || quiet ? 'none' : n <= 24 ? 'bonus' : 'limit';
     return { band: band, role: role, intro: intro, tideKind: tideKind };
@@ -289,6 +291,8 @@
     return { kind: 'limit', target: target, limit: Math.round(t * (n <= 40 ? 1.5 : 1.35)) };
   }
   // Hand pointer: the solution's first bundle; on a new piece, the taps up to the first reveal / cut.
+  // The gull's demo: the solution's taps up to the gull's first landing, then the letter it sits on (one tap shoos it;
+  // the same letter is taken by its next tap in the solution, so the hand ends on the shoo).
   function handFor(def, intro) {
     if (!intro) return def.solution.slice(0, 3);
     if (!SS.rules) return def.solution.slice(0, 3);
@@ -298,6 +302,7 @@
       const r = SS.rules.tap(st, id);
       if (!r) break;
       out.push(id); st = r.state;
+      if (intro === 'gull') { if (r.gull != null) { out.push(r.gull); break; } continue; }
       if ((intro === 'twine' ? r.cut.length : r.revealed.length) > 0 || out.length >= 9) break;
     }
     return out;
@@ -305,6 +310,7 @@
   function finishLevel(n, def) {
     const sc = schedule(n);
     def.id = n; def.band = sc.band; def.role = sc.role; def.intro = sc.intro;
+    if (n >= GULL_FROM) def.gull = true;
     def.tide = tideFor(n, def, sc.tideKind);
     def.noFail = false; def.cap = 7;
     if (sc.role === 'tutorial' || sc.role === 'demo') def.hand = handFor(def, sc.intro);
@@ -328,7 +334,12 @@
     "cl0oq1.1.g.1o.6.4.5.6.a.a.1.3.0.4.fixu","psazge.4.g.1u.6.4.6.7.8.9.2.2.0.5.u69","n5isao.b.g.1l.6.4.5.5.b.0.0.3.3.4.1vhh",
     "tfygdb.3.g.1x.6.5.5.6.9.9.3.2.3.4.1503","1exrcn.e.g.20.6.4.5.5.c.4.3.3.3.4.fsfz","8s6yns.2.g.1x.7.4.5.5.d.4.3.2.4.4.ficx",
     "10ecba.0.g.20.7.5.5.6.b.a.3.3.2.4.27fz","o5d592.a.g.1l.6.5.5.6.a.8.3.2.5.4.zzd9","1iq10u.3.g.20.7.4.5.5.b.8.2.3.3.4.ljv2",
-    "jxjwkd.4.g.23.7.5.5.5.c.7.3.2.4.4.v22c","1vwnp6.0.g.26.7.5.5.6.a.5.3.3.2.4.isod","6yark2.e.g.26.7.5.5.6.a.a.2.2.3.4.z5ch"
+    "jxjwkd.4.g.23.7.5.5.5.c.7.3.2.4.4.v22c","1vwnp6.0.g.26.7.5.5.6.a.5.3.3.2.4.isod","6yark2.e.g.26.7.5.5.6.a.a.2.2.3.4.z5ch",
+    "8cw9pe.1.g.1u.7.6.6.9.6.0.0.3.0.5.k030","1ciksk.3.g.1u.7.5.6.8.4.4.3.2.2.5.fatp","pkv2ov.a.g.1x.7.5.6.8.6.8.3.2.2.5.xmyn",
+    "v7dsyy.1.g.1x.7.5.5.8.5.4.3.2.4.5.630z","jfxk15.e.g.20.7.5.6.8.4.8.2.3.3.5.km60","w0f2hx.a.g.1u.7.6.6.9.5.8.1.3.3.5.uo27",
+    "wq9td.3.g.20.7.6.5.7.6.7.3.3.2.5.v0oe","b6d5i.2.g.23.7.6.6.9.5.4.2.3.4.5.h7im","5xiuxd.4.g.23.7.6.5.8.5.6.3.3.4.5.ri0u",
+    "7xh77h.e.g.26.7.6.5.8.4.4.3.3.4.5.jyjs","abo90e.0.g.20.7.6.5.7.5.4.2.3.3.5.8adk","w0at2c.2.g.23.7.6.6.7.4.3.3.3.2.5.87mi",
+    "l8anou.4.g.26.7.5.5.8.4.3.3.3.3.5.cx3r","lcqx6g.0.g.26.7.5.6.7.5.3.3.2.2.5.baqn","9kimr1.2.g.26.7.5.6.9.5.8.1.3.3.5.ptvu"
   ];
   /*END LEVELS*/
   /*LETTERS*/
@@ -380,6 +391,7 @@
       return packCache;
     },
     get: get,
+    GULL_FROM: GULL_FROM,
     letterPuzzle: letterPuzzle,
     letterCount: LETTERS.length,
     // for daily.js and tools

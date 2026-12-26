@@ -2,8 +2,8 @@
 (function (SS) {
   'use strict';
   SS.TITLE = 'Thistle Post';           // working title; change here only (name check still pending)
-  SS.VERSION = '0.1.0';
-  SS.PUBLIC_URL = null;                   // the game's own public page once hosted (e.g. https://.../); null = private build
+  SS.VERSION = '0.2.0';
+  SS.PUBLIC_URL = 'https://fourier18.github.io/thistle-post/'; // the game's own page (GitHub Pages); letter links open here
   SS.COURIER = 'Thistle';
 
   // ---- Event bus ----

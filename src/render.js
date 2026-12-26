@@ -1526,8 +1526,67 @@
     busy = drawGauge(c, T, dt) || busy;
     busy = drawTide(c, T, dt) || busy;
     busy = drawHand(c, T) || busy;
+    busy = drawGull(c, T) || busy;
     for (const id in D) { const e = D[id]; if ((e.wig0 >= 0 && T < e.wig0 + 0.32) || (e.flip0 >= 0 && T < e.flip0 + dur('flip')) || (e.dealT >= 0 && T < e.dealT + dur('deal'))) { busy = true; break; } }
     for (const k in rackFlash) if (T < rackFlash[k] + 0.5) busy = true;
+    return busy;
+  }
+
+
+  // ================================================================ the gull (overseer, build 2)
+  // Perches on one free letter (state.gull.on) until a tap shoos it. Swoops in when it lands, flies off when shooed.
+  let gullId = null, gullT0 = -1, gullOff = null; // gullOff = {x, y, w, t0}
+  function gullPose(c, x, y, w, flap, look) {
+    const art = SS.art && SS.art.img && SS.art.img('gull');
+    if (art) { const h = w * art.naturalHeight / art.naturalWidth; c.drawImage(art, x - w / 2, y - h * 0.9, w, h); return; }
+    const P = PAL(), u = w / 40;
+    c.save(); c.translate(x, y); if (look < 0) c.scale(-1, 1);
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    // feet
+    c.strokeStyle = '#FF8A1F'; c.lineWidth = 2.2 * u;
+    c.beginPath(); c.moveTo(-3 * u, -2 * u); c.lineTo(-4 * u, 3 * u); c.moveTo(3 * u, -2 * u); c.lineTo(4 * u, 3 * u); c.stroke();
+    // tail and body
+    c.fillStyle = '#FFFFFF'; c.strokeStyle = P.ink; c.lineWidth = 1.6 * u;
+    c.beginPath(); c.moveTo(-17 * u, -9 * u); c.lineTo(-9 * u, -6 * u); c.lineTo(-10 * u, -13 * u); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(0, -10 * u, 12 * u, 9 * u, -0.15, 0, Math.PI * 2); c.fill(); c.stroke();
+    // wing (flaps)
+    const a = flap * 1.1;
+    c.save(); c.translate(-2 * u, -12 * u); c.rotate(-a);
+    c.fillStyle = '#9FB4CF'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-8 * u, -3 * u - flap * 10 * u, -16 * u, 2 * u - flap * 6 * u); c.quadraticCurveTo(-8 * u, 4 * u, 0, 4 * u); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = P.ink; c.beginPath(); c.moveTo(-12 * u, 1 * u - flap * 5 * u); c.lineTo(-16 * u, 2 * u - flap * 6 * u); c.lineTo(-11 * u, 3.5 * u); c.closePath(); c.fill();
+    c.restore();
+    // head
+    c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(9 * u, -20 * u, 6.5 * u, 0, Math.PI * 2); c.fill(); c.stroke();
+    // cheeky eye with brow
+    c.fillStyle = P.ink; c.beginPath(); c.arc(10.5 * u, -21 * u, 1.4 * u, 0, Math.PI * 2); c.fill();
+    c.lineWidth = 1.3 * u; c.beginPath(); c.moveTo(8 * u, -24.5 * u); c.lineTo(13 * u, -23 * u); c.stroke();
+    // beak with the red dot
+    c.fillStyle = '#FFD21F'; c.beginPath(); c.moveTo(14.5 * u, -21 * u); c.lineTo(22 * u, -18.5 * u); c.lineTo(14.5 * u, -17.2 * u); c.closePath(); c.fill(); c.lineWidth = 1.2 * u; c.stroke();
+    c.fillStyle = P.red; c.beginPath(); c.arc(19 * u, -18.3 * u, 1 * u, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  function drawGull(c, T) {
+    if (!st || !L) return false;
+    const on = st.gull && st.gull.on != null ? st.gull.on : null;
+    if (on !== gullId) {
+      if (gullId != null && on == null && D[gullId]) { const r = curRect(gullId, T); gullOff = { x: r.x + r.w / 2, y: r.y + r.h * 0.35, w: Math.max(30, r.w * 0.78), t0: T }; }
+      gullId = on; gullT0 = on != null ? T : -1;
+    }
+    let busy = false;
+    if (on != null && D[on]) {
+      const r = curRect(on, T), w = Math.max(30, r.w * 0.78);
+      const k = reduced ? 1 : clamp((T - gullT0) / 0.45, 0, 1), e = 1 - Math.pow(1 - k, 3);
+      const tx = r.x + r.w / 2, ty = r.y + r.h * 0.35;
+      const x = tx + (1 - e) * 90, y = ty - (1 - e) * 160;
+      const bob = reduced || k < 1 ? 0 : Math.sin(T * 4) * 1.2;
+      gullPose(c, x, y + bob, w, k < 1 ? Math.abs(Math.sin(T * 22)) : 0.08, 1);
+      if (k < 1) busy = true; else if (!reduced) busy = true;
+    }
+    if (gullOff) {
+      const k = clamp((T - gullOff.t0) / 0.5, 0, 1);
+      if (k >= 1) gullOff = null;
+      else { gullPose(c, gullOff.x - k * 140, gullOff.y - k * 200, gullOff.w, Math.abs(Math.sin(T * 24)), -1); busy = true; }
+    }
     return busy;
   }
 

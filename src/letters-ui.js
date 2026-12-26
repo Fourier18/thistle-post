@@ -576,31 +576,58 @@
     add(wrap, el('p', 'ssl-text', link
       ? 'Your letter is sealed. Send this link to a friend. Opening it starts a short sealed puzzle, then the letter unfolds.'
       : 'Your letter is sealed. This test build has no web link yet, so send the code: your friend opens the game, taps Letterbox, then \u201COpen a letter code\u201D.'));
+    const perLine = Math.max(20, Math.floor(((body.clientWidth || 340) - 60) / 9.2));
+    const codeBox = (id, value, aria) => {
+      const bx = el('textarea', 'ssl-codebox'); bx.id = id; bx.readOnly = true; bx.value = value;
+      bx.rows = Math.max(2, Math.min(8, Math.ceil(value.length / perLine)));
+      bx.setAttribute('aria-label', aria);
+      bx.addEventListener('focus', () => { try { bx.select(); } catch (e) { /* ignore */ } });
+      bx.addEventListener('click', () => { try { bx.select(); bx.setSelectionRange(0, bx.value.length); } catch (e) { /* ignore */ } });
+      return bx;
+    };
     const lab = el('label', 'ssl-label', link ? 'Your letter link' : 'Your letter code'); lab.htmlFor = 'ssl-code';
-    const box = el('textarea', 'ssl-codebox'); box.id = 'ssl-code'; box.readOnly = true; box.value = link || code;
-    box.rows = Math.max(3, Math.min(8, Math.ceil((link || code).length / Math.max(20, Math.floor(((body.clientWidth || 340) - 60) / 9.2)))));
-    box.setAttribute('aria-label', link ? 'Letter link' : 'Letter code');
-    box.addEventListener('focus', () => { try { box.select(); } catch (e) { /* ignore */ } });
-    box.addEventListener('click', () => { try { box.select(); box.setSelectionRange(0, box.value.length); } catch (e) { /* ignore */ } });
-    add(wrap, lab, box, el('p', 'ssl-small', (link || code).length + ' characters. Anyone with it can read the letter.'));
+    const box = codeBox('ssl-code', link || code, link ? 'Letter link' : 'Letter code');
+    add(wrap, lab, box, el('p', 'ssl-small', link ? 'Your friend taps the link to open the letter. Anyone with it can read the letter.' : (code.length + ' characters. Anyone with it can read the letter.')));
     const row1 = el('div', 'ssl-row');
     add(row1,
       btn('sent-copy', link ? 'Copy link' : 'Copy code', async () => { const ok = await SS.share.copy(link || code); toast(ok ? (link ? 'Link copied' : 'Code copied') : 'Press and hold the box to copy it'); if (!ok) { box.focus(); box.select(); } }, { primary: true, cls: 'grow1' }),
       btn('sent-share', 'Share', async () => { const r = await SS.share.share({ text: shareText(code, link, letter && letter.sig), title: 'You\u2019ve got mail' }); if (r === 'copied') toast('Copied, ready to paste'); }, { primary: true, cls: 'grow1' }));
     const row2 = el('div', 'ssl-row');
     add(row2, btn('sent-myself', 'Send to myself', () => openIncoming(code), { sub: 'Opens it right away', cls: 'grow1' }));
-    add(wrap, row1, row2);
+    add(wrap, row1);
+    if (link) { // the bare code too: it opens in any copy of the game (Letterbox, "Open a letter code"), even where links don't
+      const lab2 = el('label', 'ssl-label', 'Or send the letter code'); lab2.htmlFor = 'ssl-code-only';
+      const box2 = codeBox('ssl-code-only', code, 'Letter code');
+      const row3 = el('div', 'ssl-row');
+      add(row3, btn('sent-copy-code', 'Copy code', async () => { const ok = await SS.share.copy(code); toast(ok ? 'Code copied' : 'Press and hold the box to copy it'); if (!ok) { box2.focus(); box2.select(); } }, { cls: 'grow1' }));
+      add(wrap, lab2, box2, el('p', 'ssl-small', 'Your friend opens ' + SS.TITLE + ', taps Letterbox, then \u201COpen a letter code\u201D.'), row3);
+    }
+    add(wrap, row2);
     add(body, wrap);
     refit();
   }
 
   // ---------------------------------------------------------------- opening a letter
-  function openIncoming(code) {
+  // o.direct: called by the welcome page after its first tap. A letter that arrives while the welcome page is still
+  // waiting for that tap (a link or portal parameter at launch) waits there instead, so it never opens mid-load.
+  function openIncoming(code, o) {
+    o = o || {};
+    if (!o.direct) {
+      try { if (SS.ui && SS.ui.welcomeWaiting && SS.ui.welcomeWaiting() && SS.ui.holdLetter) { SS.ui.holdLetter(code); return; } } catch (e) { /* open it now */ }
+    }
+    try { if (L().clearLetterParam) L().clearLetterParam(); } catch (e) { /* ignore */ }
     code = L().extractCode(code) || String(code || '');
     const letter = L().decode(code);
     if (!letter) { showSoaked(); return; }
-    incoming = { code, letter };
+    let first = o.firstVisit;
+    if (first === undefined) { try { first = !!(SS.meta && SS.meta.get && SS.meta.get().firstRun); } catch (e) { first = false; } }
+    incoming = { code, letter, firstVisit: !!first };
     showMail();
+  }
+  // A first-time visitor who came by a letter starts their first level (with the hand) after reading it.
+  function startFirstLevel() {
+    hide(); incoming = null;
+    try { if (SS.ui && SS.ui.startLevel) SS.ui.startLevel(1); else goHome(); } catch (e) { console.error('[lettersUI] startLevel 1', e); goHome(); }
   }
   function showSoaked() {
     show('letterbox', 'Soaked letter');
@@ -717,10 +744,16 @@
   function showLetter(letter, o) {
     o = o || {};
     const received = o.mode !== 'sent';
+    const firstVisit = received && o.fresh && incoming && incoming.firstVisit;
     show('letterbox', 'Letter');
-    const rows = received
+    const replyTo = letter.sig && letter.sig !== 'A friend' ? letter.sig : '';
+    const rows = firstVisit
+      ? [[btn('read-play', 'Start playing', startFirstLevel, { primary: true, cls: 'grow1', sub: 'Level 1: ' + (SS.COURIER || 'Thistle') + ' shows you how' })],
+         [btn('read-keep', 'Keep in letterbox', () => openLetterbox(), { cls: 'grow1' }),
+          btn('read-reply', 'Write back', () => openDesk({ replyTo }), { cls: 'grow1' })]]
+      : received
       ? [[btn('read-keep', 'Keep in letterbox', () => openLetterbox(), { cls: 'grow1' }),
-          btn('read-reply', 'Write back', () => openDesk({ replyTo: letter.sig && letter.sig !== 'A friend' ? letter.sig : '' }), { primary: true, cls: 'grow1' })]]
+          btn('read-reply', 'Write back', () => openDesk({ replyTo }), { primary: true, cls: 'grow1' })]]
       : [[btn('read-back', 'Letterbox', () => openLetterbox(), { cls: 'grow1' }),
           btn('read-again', 'Send it again', () => showSent(letter.code, o.to, true), { primary: true, cls: 'grow1' })]];
     frame(received ? 'A letter from ' + (letter.sig || 'a friend') : 'Your letter', L().dayLabel(letter.day), rows,
@@ -834,7 +867,7 @@
     ensureLayer();
     if (SS.bus) SS.bus.on('scene', (d) => {
       const n = d && d.name;
-      if (visible && (n === 'home' || n === 'level' || n === 'daily' || n === 'albums' || n === 'settings')) hide();
+      if (visible && (n === 'home' || n === 'welcome' || n === 'level' || n === 'daily' || n === 'albums' || n === 'settings')) hide();
     });
     if (globalThis.addEventListener) globalThis.addEventListener('resize', () => {
       if (!visible) return;
@@ -846,7 +879,7 @@
 
   SS.lettersUI = {
     init, openDesk, openIncoming, openLetterbox,
-    close: goHome,
+    close: goHome, hideLayer: hide,
     get visible() { return visible; },
     // test hooks
     _draft: () => draft, _step: () => stepIdx, _incoming: () => incoming, _shareText: shareText

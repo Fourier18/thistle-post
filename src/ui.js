@@ -172,6 +172,7 @@
   // Bars, insets and the fit pass (text never spills out of a control)
   // ------------------------------------------------------------------
   function setBars(top, mid, bottomRows, status) {
+    hideWelcome();
     clear(topEl); clear(midEl); clear(bottomEl);
     topEl.classList.remove('off');
     const main = el('div', 'top-main');
@@ -231,6 +232,7 @@
     }
   }
   function refit() {
+    if (welcomeEl) { layoutWelcome(); return; }
     fitLayout();
     measureInsets();
     const raf = globalThis.requestAnimationFrame;
@@ -357,7 +359,9 @@
   // ------------------------------------------------------------------
   // Home
   // ------------------------------------------------------------------
-  function goHome() {
+  function goHome(hub) {
+    // until the first level has been started, Home is the welcome page with its big Start
+    if (hub !== true && meta().firstRun && !(game && isPlayScreen())) { showWelcome(); return; }
     if (game && isPlayScreen() && game.mode !== 'letter' && !game.over && game.taps > 0) recordLeave(game);
     leaveToScreen();
     screen = 'home';
@@ -414,6 +418,407 @@
     if (rowsEl[1]) rowsEl[1].classList.add('row-nav');
     refit();
   }
+  // ------------------------------------------------------------------
+  // Welcome: the title page, first on every launch (build 2, agent F)
+  // Illustrated art from SS.art when it has loaded; until then the render island and render Thistle stand in.
+  // ------------------------------------------------------------------
+  let welcomeEl = null, welcomeParts = null, heldLetter = null, welcomeTaps = 0;
+  let artStarted = false, artFrac = 0, artDone = false, artPoll = null, artTimer = null;
+  function artImg(name) { try { return SS.art && typeof SS.art.img === 'function' ? SS.art.img(name) : null; } catch (e) { return null; } }
+  function artNames() { try { return SS.art && typeof SS.art.names === 'function' ? SS.art.names() : []; } catch (e) { return []; } }
+  function startArtLoad() {
+    if (artStarted) return;
+    artStarted = true;
+    const names = artNames();
+    if (!SS.art || typeof SS.art.load !== 'function' || !names.length || (SS.art.ready && SS.art.ready())) { artFrac = 1; artDone = true; return; }
+    const finish = () => {
+      if (artDone) return;
+      artDone = true; artFrac = 1;
+      clearInterval(artPoll); clearTimeout(artTimer);
+      updateLoading();
+    };
+    let p = null;
+    try { p = SS.art.load((f) => { if (f > artFrac) { artFrac = Math.min(1, f); updateLoading(); } }); } catch (e) { p = null; }
+    // if another module started the load first, its progress callback isn't ours: count the finished pictures instead
+    artPoll = setInterval(() => {
+      const n = names.filter(k => artImg(k)).length / names.length;
+      if (n > artFrac) { artFrac = n; updateLoading(); }
+    }, 150);
+    artTimer = setTimeout(finish, 15000); // never hold the player on a slow connection
+    Promise.resolve(p).then(finish, finish);
+  }
+  function updateLoading() {
+    if (!welcomeEl || !welcomeParts) return;
+    const pct = Math.round(artFrac * 100);
+    welcomeParts.fill.style.width = Math.max(4, pct) + '%';
+    welcomeParts.loadText.textContent = 'Sorting the post\u2026 ' + pct + '%';
+    welcomeParts.load.setAttribute('aria-valuenow', String(pct));
+    const was = welcomeEl.classList.contains('wl-ready');
+    welcomeEl.classList.toggle('wl-ready', artDone);
+    if (artDone && !was) layoutWelcome();
+  }
+  function welcomeCopy(s) {
+    if (heldLetter) return 'A letter came for you!';
+    if (s.firstRun) return 'Welcome to Little Skerry!';
+    const si = M('streakInfo', todayKey());
+    if (si && !si.playedToday) return 'Welcome back! Today\u2019s post is in.';
+    return 'Welcome back!';
+  }
+  // The logo plate: a perforated postage stamp with an engraved red field and a gilt frame (canvas, drawn once per size).
+  function drawPlate(ctx, w, h) {
+    const P = SS.PALETTE, hole = 4.6, step = 13.5;
+    ctx.clearRect(0, 0, w, h);
+    const m = 4;                       // room for the shadow
+    const x0 = m, y0 = m, x1 = w - m, y1 = h - m - 3;
+    const perf = (c) => {
+      c.beginPath();
+      const nx = Math.max(2, Math.round((x1 - x0) / step)), ny = Math.max(2, Math.round((y1 - y0) / step));
+      const sx = (x1 - x0) / nx, sy = (y1 - y0) / ny;
+      c.moveTo(x0, y0);
+      for (let i = 0; i < nx; i++) { const cx = x0 + sx * (i + 0.5); c.lineTo(cx - hole, y0); c.arc(cx, y0, hole, Math.PI, 0, true); }
+      c.lineTo(x1, y0);
+      for (let i = 0; i < ny; i++) { const cy = y0 + sy * (i + 0.5); c.lineTo(x1, cy - hole); c.arc(x1, cy, hole, -Math.PI / 2, Math.PI / 2, true); }
+      c.lineTo(x1, y1);
+      for (let i = nx - 1; i >= 0; i--) { const cx = x0 + sx * (i + 0.5); c.lineTo(cx + hole, y1); c.arc(cx, y1, hole, 0, Math.PI, true); }
+      c.lineTo(x0, y1);
+      for (let i = ny - 1; i >= 0; i--) { const cy = y0 + sy * (i + 0.5); c.lineTo(x0, cy + hole); c.arc(x0, cy, hole, Math.PI / 2, -Math.PI / 2, true); }
+      c.closePath();
+    };
+    // paper with a deep drop
+    ctx.save();
+    perf(ctx);
+    ctx.shadowColor = 'rgba(3, 8, 30, 0.55)'; ctx.shadowOffsetY = 5; ctx.shadowBlur = 10;
+    const pg = ctx.createLinearGradient(0, y0, 0, y1); pg.addColorStop(0, '#FFFFFF'); pg.addColorStop(1, P.paper);
+    ctx.fillStyle = pg; ctx.fill();
+    ctx.restore();
+    perf(ctx); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(11, 29, 77, 0.35)'; ctx.stroke();
+    // the engraved red field
+    const fx = x0 + 11, fy = y0 + 11, fw = x1 - x0 - 22, fh = y1 - y0 - 22;
+    const rr = (c, x, y, ww, hh, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + ww, y, x + ww, y + hh, r); c.arcTo(x + ww, y + hh, x, y + hh, r); c.arcTo(x, y + hh, x, y, r); c.arcTo(x, y, x + ww, y, r); c.closePath(); };
+    rr(ctx, fx, fy, fw, fh, 7);
+    const fg = ctx.createLinearGradient(0, fy, 0, fy + fh);
+    fg.addColorStop(0, P.redHi); fg.addColorStop(0.45, P.red); fg.addColorStop(1, '#A8001C');
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.save(); rr(ctx, fx, fy, fw, fh, 7); ctx.clip();
+    // guilloche: crossing rosette waves, like a banknote
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 15; k++) {
+      ctx.strokeStyle = k % 2 ? 'rgba(255, 224, 102, 0.20)' : 'rgba(255, 255, 255, 0.12)';
+      ctx.beginPath();
+      for (let x = fx - 4; x <= fx + fw + 4; x += 3) {
+        const t = (x - fx) / fw;
+        const y = fy + fh * (k + 0.5) / 15 + Math.sin(t * Math.PI * 6 + k * 0.7) * fh * 0.07 + Math.sin(t * Math.PI * 2 + k) * fh * 0.03;
+        if (x === fx - 4) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // a sunburst glow in the middle so the title shines
+    const rg = ctx.createRadialGradient(w / 2, fy + fh * 0.48, 4, w / 2, fy + fh * 0.48, fw * 0.55);
+    rg.addColorStop(0, 'rgba(255, 230, 102, 0.42)'); rg.addColorStop(1, 'rgba(255, 230, 102, 0)');
+    ctx.fillStyle = rg; ctx.fillRect(fx, fy, fw, fh);
+    // gloss across the top
+    const gl = ctx.createLinearGradient(0, fy, 0, fy + fh * 0.5);
+    gl.addColorStop(0, 'rgba(255, 255, 255, 0.28)'); gl.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = gl; ctx.fillRect(fx, fy, fw, fh * 0.5);
+    ctx.restore();
+    rr(ctx, fx, fy, fw, fh, 7); ctx.lineWidth = 2.2; ctx.strokeStyle = P.ink; ctx.stroke();
+    // gilt double frame
+    const gilt = ctx.createLinearGradient(fx, fy, fx + fw, fy + fh);
+    gilt.addColorStop(0, '#FFB000'); gilt.addColorStop(0.25, P.goldHi); gilt.addColorStop(0.4, '#FFF6C2'); gilt.addColorStop(0.6, P.gold); gilt.addColorStop(0.8, '#FFF6C2'); gilt.addColorStop(1, '#FFB000');
+    rr(ctx, fx + 5, fy + 5, fw - 10, fh - 10, 5); ctx.lineWidth = 3.2; ctx.strokeStyle = gilt; ctx.stroke();
+    rr(ctx, fx + 5, fy + 5, fw - 10, fh - 10, 5); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(11, 29, 77, 0.6)'; ctx.stroke();
+    rr(ctx, fx + 10.5, fy + 10.5, fw - 21, fh - 21, 3); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)'; ctx.stroke();
+    // corner ornaments: a red-and-gold lozenge with gold pearls
+    const corners = [[fx + 5, fy + 5], [fx + fw - 5, fy + 5], [fx + 5, fy + fh - 5], [fx + fw - 5, fy + fh - 5]];
+    for (const [cx, cy] of corners) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = gilt; ctx.fillRect(-7.5, -7.5, 15, 15); ctx.lineWidth = 1.4; ctx.strokeStyle = P.ink; ctx.strokeRect(-7.5, -7.5, 15, 15);
+      ctx.fillStyle = P.red; ctx.fillRect(-3.6, -3.6, 7.2, 7.2); ctx.lineWidth = 1; ctx.strokeRect(-3.6, -3.6, 7.2, 7.2);
+      ctx.restore();
+      for (const [dx, dy] of [[14, 0], [0, 14]]) {
+        const px = cx + (cx < w / 2 ? dx : -dx), py = cy + (cy < h / 2 ? dy : -dy);
+        ctx.beginPath(); ctx.arc(px, py, 2.4, 0, Math.PI * 2); ctx.fillStyle = P.goldHi; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = P.ink; ctx.stroke();
+      }
+    }
+  }
+  // Thistle: the illustrated full-body picture when it has loaded, else the render Thistle. Drawn into the hero canvas.
+  function drawHero(c, S, mood) {
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const w = parseFloat(c.style.width), h = parseFloat(c.style.height);
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const ctx = c.getContext && c.getContext('2d'); if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const im = artImg('thistle');
+    // a soft ground shadow under the hooves, then Thistle with a white sticker rim so he pops off the scene
+    ctx.fillStyle = 'rgba(11, 29, 77, 0.3)'; ctx.beginPath(); ctx.ellipse(w * 0.5, h - S * 0.07, S * 0.6, S * 0.075, 0, 0, Math.PI * 2); ctx.fill();
+    const off = globalThis.document.createElement('canvas');
+    off.width = c.width; off.height = c.height;
+    const o = off.getContext('2d'); if (!o) return;
+    o.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (im) {
+      const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+      const k = Math.min((w * 0.94) / iw, (h * 0.94) / ih), dw = iw * k, dh = ih * k;
+      o.drawImage(im, (w - dw) / 2, h - dh - S * 0.04, dw, dh);
+    } else if (has('render', 'drawThistle')) {
+      try { SS.render.drawThistle(o, heroCx(w, S), h - S * 0.07 - 0.435 * S, S, mood, { part: 0.25, walk: 0.15 }); } catch (e) { console.error('[ui] drawThistle', e); }
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.95)'; ctx.shadowBlur = 7 * dpr;
+    ctx.drawImage(off, 0, 0); ctx.drawImage(off, 0, 0);
+    ctx.shadowColor = 'rgba(255, 224, 102, 0.8)'; ctx.shadowBlur = 18 * dpr;
+    ctx.drawImage(off, 0, 0);
+    ctx.restore();
+  }
+  // Thistle's drawing centre inside the hero canvas (render's Thistle is wider on the head side)
+  function heroCx(w, S) { return w / 2 - 0.04 * S; }
+  function drawCover(c, im) {
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const w = globalThis.innerWidth || 360, h = globalThis.innerHeight || 640;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    c.style.width = w + 'px'; c.style.height = h + 'px';
+    const ctx = c.getContext && c.getContext('2d'); if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    const k = Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
+    ctx.drawImage(im, (w - dw) / 2, (h - dh) * 0.4, dw, dh);
+  }
+  function showWelcome() {
+    leaveToScreen();
+    if (SS.lettersUI && SS.lettersUI.visible) { try { SS.lettersUI.hideLayer && SS.lettersUI.hideLayer(); } catch (e) { /* */ } }
+    clear(topEl); clear(midEl); clear(bottomEl);
+    topEl.classList.add('off'); bottomEl.classList.add('empty');
+    hideWelcome();
+    screen = 'welcome';
+    V('setGauge', null);
+    startArtLoad();
+    const s = meta();
+    const W = el('section', 'welcome' + (artDone ? ' wl-ready' : '') + (heldLetter ? ' wl-letter' : ''));
+    W.setAttribute('aria-label', 'Welcome to ' + (SS.TITLE || ''));
+    const bg = el('canvas', 'wl-bg'); bg.setAttribute('aria-hidden', 'true');
+    const rays = el('div', 'wl-rays'); rays.setAttribute('aria-hidden', 'true');
+    // top: the logo plate, the title and its ribbon
+    const top = el('header', 'wl-top');
+    const logo = el('div', 'wl-logo');
+    const plate = el('canvas', 'wl-plate'); plate.setAttribute('aria-hidden', 'true');
+    const h1 = el('h1', 'wl-title'); h1.setAttribute('aria-label', SS.TITLE || '');
+    const words = String(SS.TITLE || '').trim().split(/\s+/).filter(Boolean);
+    const lines = words.length > 1 ? [words.slice(0, -1).join(' '), words[words.length - 1]] : [words.join(' ')];
+    lines.forEach((t, i) => {
+      const ln = el('span', 'wl-line wl-line-' + (i + 1)); ln.setAttribute('aria-hidden', 'true'); ln.setAttribute('data-fit', '20');
+      add(ln, el('span', 'wl-ink', t), el('span', 'wl-gilt', t), el('span', 'wl-face', t));
+      add(h1, ln);
+    });
+    const ribbon = el('div', 'wl-ribbon');
+    const rt = el('span', 'wl-ribbon-text', 'Sort \u00b7 Seal \u00b7 Deliver'); rt.setAttribute('data-fit', '15');
+    add(ribbon, rt);
+    const sheen = el('span', 'wl-sheen'); sheen.setAttribute('aria-hidden', 'true');
+    add(logo, plate, sheen, h1);
+    for (let i = 0; i < 6; i++) { const sp = el('span', 'wl-spark wl-spark-' + i); sp.setAttribute('aria-hidden', 'true'); add(logo, sp); }
+    add(top, logo, ribbon);
+    // middle: Thistle and what he says
+    const hero = el('canvas', 'wl-hero'); hero.setAttribute('aria-hidden', 'true');
+    const bubble = el('p', 'wl-bubble');
+    const bt = el('span', 'wl-bubble-text', welcomeCopy(s));
+    add(bubble, bt);
+    // bottom: loading bar, then the big Start and the labelled shortcuts
+    const bottom = el('footer', 'wl-bottom');
+    const load = el('div', 'wl-load'); load.setAttribute('role', 'progressbar'); load.setAttribute('aria-valuemin', '0'); load.setAttribute('aria-valuemax', '100');
+    load.setAttribute('aria-label', 'Loading');
+    const track = el('div', 'wl-track'), fill = el('div', 'wl-fill');
+    add(track, fill);
+    const loadText = el('span', 'wl-load-text', 'Sorting the post\u2026');
+    add(load, track, loadText);
+    const actions = el('div', 'wl-actions');
+    let main;
+    const count = levelCount();
+    if (heldLetter) {
+      const sig = heldLetter.sig ? 'From ' + heldLetter.sig : 'Break the seal to read it';
+      main = btn('welcome-letter', 'Open your letter', openHeldLetter, { cls: 'btn-primary wl-start pulse', icon: 'letterbox', sub: sig });
+    } else if (s.firstRun) {
+      main = btn('welcome-start', 'Start', () => startLevel(1), { cls: 'btn-primary wl-start pulse', icon: 'play' });
+    } else {
+      const lv = Math.min(s.level, count);
+      main = btn('welcome-continue', s.level <= count ? 'Continue: level ' + lv : 'Continue', goHomeHub, { cls: 'btn-primary wl-start pulse', icon: 'play', sub: s.level > count ? 'Little Skerry' : null });
+    }
+    add(actions, main);
+    if (heldLetter) {
+      const tip = el('p', 'wl-tip', 'Tap anywhere to open it');
+      add(actions, tip);
+    } else {
+      const si = M('streakInfo', todayKey()) || { playedToday: false };
+      const grid = el('div', 'wl-grid');
+      add(grid,
+        btn('welcome-daily', 'Daily Postmark', openDaily, { cls: 'wl-tile' + (si.playedToday ? '' : ' has-new'), icon: 'postmark', aria: 'Daily Postmark' + (si.playedToday ? ', played today' : ', new today') }),
+        btn('welcome-desk', 'Writing Desk', () => openLetters('openDesk'), { cls: 'wl-tile', icon: 'pen' }),
+        btn('welcome-letterbox', 'Letterbox', () => openLetters('openLetterbox'), { cls: 'wl-tile', icon: 'letterbox' }),
+        btn('welcome-settings', 'Settings', showSettings, { cls: 'wl-tile', icon: 'settings' }));
+      add(actions, grid);
+    }
+    const ver = el('p', 'wl-version', 'Version ' + (SS.VERSION || '') + ' \u00b7 test build');
+    add(bottom, load, actions, ver);
+    // a waiting letter: its sealed envelope (the sender's own decorations) floats beside Thistle
+    const env = heldLetter ? el('canvas', 'wl-env') : null;
+    if (env) env.setAttribute('aria-hidden', 'true');
+    add(W, bg, rays, top, hero, env, bubble, bottom);
+    // a tap on the page itself (not a button) opens a waiting letter; any first tap also wakes the music
+    W.addEventListener('pointerdown', () => { welcomeTaps++; call('audio', 'unlock'); });
+    W.addEventListener('click', (ev) => {
+      if (heldLetter && !(ev.target.closest && ev.target.closest('button'))) openHeldLetter();
+    });
+    root.insertBefore(W, toastEl);
+    welcomeEl = W;
+    plateKey = ''; // a new plate canvas: draw it again
+    welcomeParts = { bg, rays, top, logo, plate, hero, env, bubble, bottom, load, fill, loadText };
+    setScene(artImg('title-scene') ? 'none' : 'home', 'welcome');
+    updateLoading();
+    layoutWelcome();
+    const raf = globalThis.requestAnimationFrame;
+    if (typeof raf === 'function') raf(() => { if (welcomeEl === W) layoutWelcome(); });
+  }
+  function hideWelcome() {
+    if (welcomeEl) { if (welcomeEl.parentNode) welcomeEl.parentNode.removeChild(welcomeEl); welcomeEl = null; welcomeParts = null; }
+  }
+  // Place render's island in the band between the logo and the buttons, low enough that Thistle's hooves meet the buttons.
+  // Returns the island scale, the small causeway Thistle's centre and the big Thistle's size.
+  function islandInsets(t, bTop, H, W, withHero) {
+    const geo = (top, bot) => {
+      const avail = Math.max(120, H - bot - top), sc = Math.min(W / 390, avail / 294);
+      const ox = W / 2 - 200 * sc, oy = top + (avail - 300 * sc) / 2;
+      return { sc, sx: ox + 60 * sc, sy: oy + 260 * sc, top, bot };
+    };
+    let bot = H - bTop + 4, top = t;
+    let g = geo(top, bot);
+    // a tall band: move the island down to sit just above the buttons (sky and sunburst above it)
+    const need = 300 * g.sc + 8;
+    if (H - bot - top > need) { top = H - bot - need - (H - bot - top - need) * 0.8; g = geo(top, bot); }
+    const sizeFor = (gg) => Math.round(Math.max(118, Math.min(170, 58 * gg.sc * 2.7, W * 0.42)));
+    if (withHero) {
+      // lift the island until the big Thistle's hooves clear the top of the button panel
+      for (let k = 0; k < 40; k++) {
+        const S = sizeFor(g), ss = 58 * g.sc, feetY = g.sy - 0.04 * ss - 0.05 * S + 0.435 * S;
+        if (feetY <= bTop + 14 || H - bot - top < 150) break;
+        bot += 4; if (top > t) top = Math.max(t, top - 4);
+        g = geo(top, bot);
+      }
+    }
+    lastInsets = { top: Math.round(top), bottom: Math.round(bot) };
+    V('setInsets', { top: Math.round(top), bottom: Math.round(bot) });
+    g.S = sizeFor(g);
+    return g;
+  }
+  let plateKey = '';
+  function layoutWelcome() {
+    const Wl = welcomeEl, p = welcomeParts;
+    if (!Wl || !p || !Wl.isConnected) return;
+    try {
+      for (const e of Wl.querySelectorAll('[data-fit]')) e.style.fontSize = '';
+      // the title lines: fit each to the plate, then make both lines the same size so the logo reads as one piece
+      if (SS.fitAll) SS.fitAll(Wl);
+      const ls = [...Wl.querySelectorAll('.wl-line')];
+      if (ls.length > 1) { // a short last word may be a little bigger than the first line, never much bigger
+        const a = parseFloat(getComputedStyle(ls[0]).fontSize) || 40, b2 = parseFloat(getComputedStyle(ls[1]).fontSize) || a;
+        if (b2 > a * 1.2) ls[1].style.fontSize = Math.round(a * 1.2) + 'px';
+      }
+      const W = globalThis.innerWidth || 360, H = globalThis.innerHeight || 640;
+      // the plate canvas matches the logo box
+      const lr = p.logo.getBoundingClientRect();
+      const key = Math.round(lr.width) + 'x' + Math.round(lr.height);
+      if (key !== plateKey) {
+        plateKey = key;
+        const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+        p.plate.width = Math.round(lr.width * dpr); p.plate.height = Math.round(lr.height * dpr);
+        p.plate.style.width = lr.width + 'px'; p.plate.style.height = lr.height + 'px';
+        const ctx = p.plate.getContext && p.plate.getContext('2d');
+        if (ctx) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlate(ctx, lr.width, lr.height); }
+      }
+      // the band between the logo and the buttons holds the island (or the illustrated scene) and Thistle
+      const t = Math.round(p.top.getBoundingClientRect().bottom) + 6;
+      const bTop = Math.round(p.bottom.getBoundingClientRect().top);
+      const b = Math.max(0, H - bTop);
+      const scene = artImg('title-scene');
+      Wl.classList.toggle('wl-art', !!scene);
+      if (scene) { drawCover(p.bg, scene); V('setScene', 'none'); }
+      else { V('setScene', 'home'); setIsland(); }
+      void b;
+      // Thistle stands on the causeway at the bottom left of the island (render's own small Thistle walks there, so the
+      // big one covers him); with the illustrated scene he stands at the bottom left of the band.
+      const band = Math.max(80, bTop - t);
+      let S, cx, feet;
+      if (scene) {
+        S = Math.round(Math.min(band * 0.7, W * 0.46, 220));
+        cx = Math.max(0.75 * S + 4, W * 0.3);
+        feet = bTop + 10;
+      } else {
+        // render's small Thistle walks on the causeway at island (60, 260); the big one stands so his body hides it
+        const g = islandInsets(t, bTop, H, W, 1);
+        S = g.S;
+        const ss = 58 * g.sc, bx = g.sx + 0.04 * ss, by = g.sy - 0.04 * ss;
+        cx = bx + 0.11 * S + Math.max(0, (0.82 * S - 1.375 * ss) / 2 - 4); // as far right as still hides him: less of the tail off screen
+        feet = by - 0.05 * S + 0.435 * S;
+      }
+      const hw = Math.round(S * 1.5), hh = Math.round(S * 1.08);
+      p.hero.style.width = hw + 'px'; p.hero.style.height = hh + 'px';
+      p.hero.style.left = Math.round(cx - heroCx(hw, S)) + 'px'; p.hero.style.top = Math.round(feet - hh + S * 0.07) + 'px';
+      drawHero(p.hero, S, heldLetter ? 'cheer' : 'happy');
+      if (p.env) placeEnvelope(p.env, cx + 0.74 * S, feet, W);
+      // the speech bubble sits up and to the right of his head, inside the band
+      const headX = cx + S * 0.38, headTop = feet - S * 0.95;
+      const bw = Math.min(W - 20, Math.max(150, W - headX - 4 + S * 0.15));
+      p.bubble.style.maxWidth = Math.round(Math.min(bw, 260)) + 'px';
+      const left = Math.max(10, Math.min(W - 10 - Math.min(bw, 260), headX - S * 0.12));
+      p.bubble.style.left = Math.round(left) + 'px';
+      p.bubble.style.right = 'auto';
+      const bh = p.bubble.getBoundingClientRect().height || 44;
+      p.bubble.style.top = Math.round(Math.max(t + 2, headTop - bh - 10)) + 'px';
+      p.bubble.style.setProperty('--tail-x', Math.round(Math.max(18, Math.min(headX - left, 60))) + 'px');
+      if (SS.fitAll) SS.fitAll(p.bubble);
+    } catch (e) { console.error('[ui] welcome layout', e); }
+  }
+  function placeEnvelope(c, x0, feet, W) {
+    const ew = Math.round(Math.min(132, W - x0 - 18)), eh = Math.round(ew * 0.64);
+    if (ew < 64) { c.style.display = 'none'; return; }
+    const pad = 14, w = ew + pad * 2, h = eh + pad * 2;
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    c.style.display = ''; c.style.width = w + 'px'; c.style.height = h + 'px';
+    c.style.left = Math.round(x0 + (W - x0 - w) / 2) + 'px'; c.style.top = Math.round(feet - h - 6) + 'px';
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const ctx = c.getContext && c.getContext('2d'); if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let deco = null;
+    try {
+      const ids = heldLetter && heldLetter.deco;
+      if (ids && SS.stationery && typeof SS.stationery.resolve === 'function') deco = SS.stationery.resolve(ids);
+    } catch (e) { deco = null; }
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 224, 102, 0.95)'; ctx.shadowBlur = 16;
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.01)'; ctx.fillRect(pad, pad, ew, eh);
+    ctx.restore();
+    ctx.translate(w / 2, h / 2); ctx.rotate(-0.08); ctx.translate(-w / 2, -h / 2);
+    if (has('render', 'drawEnvelope')) { try { SS.render.drawEnvelope(ctx, pad, pad, ew, eh, deco, { open: 0, crack: 0, back: false }); } catch (e) { console.error('[ui] drawEnvelope', e); } }
+    else { ctx.fillStyle = SS.PALETTE.paper; ctx.fillRect(pad, pad, ew, eh); ctx.strokeStyle = SS.PALETTE.ink; ctx.lineWidth = 2; ctx.strokeRect(pad, pad, ew, eh); }
+  }
+  function goHomeHub() { welcomeTaps++; goHome(true); }
+  // A letter from a link or a portal: it waits on the welcome page and opens on the first tap.
+  function holdLetter(code) {
+    let letter = null;
+    try { letter = SS.letters && SS.letters.decode ? SS.letters.decode(SS.letters.extractCode ? (SS.letters.extractCode(code) || code) : code) : null; } catch (e) { letter = null; }
+    heldLetter = { code, sig: letter && letter.sig ? String(letter.sig).slice(0, 24) : '', deco: letter && letter.deco ? letter.deco : null };
+    if (welcomeEl) showWelcome();
+    return true;
+  }
+  function welcomeWaiting() { return !!welcomeEl && screen === 'welcome'; }
+  function openHeldLetter() {
+    const h = heldLetter;
+    if (!h) return;
+    heldLetter = null;
+    const first = !!meta().firstRun;
+    if (!SS.lettersUI || typeof SS.lettersUI.openIncoming !== 'function') { showWelcome(); return; }
+    hideWelcome();
+    screen = 'away';
+    try { SS.lettersUI.openIncoming(h.code, { direct: true, firstVisit: first }); } catch (e) { console.error('[ui] openIncoming', e); showWelcome(); }
+  }
+
   function openLetters(fn) {
     if (!SS.lettersUI || typeof SS.lettersUI[fn] !== 'function') { toast('Letters are not ready in this build yet'); return; }
     leaveToScreen();
@@ -711,6 +1116,18 @@
     const prev = g.state;
     const res = R('tap', prev, id);
     if (!res || !res.state) { wiggle(id); return null; }
+    if (res.shooed) { // the gull flies off; no letter moves, no slot used (overseer, build 2)
+      g.history.push({ state: prev, bundle: false, id, shoo: true });
+      timerAccrue();
+      if (g.timer && !g.timer.started) startClock(g);
+      g.state = res.state;
+      g.shoos = (g.shoos | 0) + 1;
+      emit('shoo', { id });
+      V('update', g.state, { shooed: id });
+      advanceHand(g, id);
+      refreshChrome();
+      return res;
+    }
     g.history.push({ state: prev, bundle: !!res.bundle, id });
     if (g.history.length > 400) g.history.shift();
     timerAccrue();
@@ -736,7 +1153,8 @@
     emit('satchel', { count: st.satchel.length, cap: st.cap });
     advanceHand(g, id);
     const won = !!(res.won || R('isWon', st));
-    const anim = V('update', st, { tapped: id, bundle: res.bundle || null, revealed: res.revealed || [], cut: res.cut || [], slidBack: res.slidBack || [] });
+    if (res.gull != null) emit('gull', { on: res.gull });
+    const anim = V('update', st, { tapped: id, bundle: res.bundle || null, revealed: res.revealed || [], cut: res.cut || [], slidBack: res.slidBack || [], gull: res.gull != null ? res.gull : null });
     if (won) {
       g.over = true;
       timerAccrue();
@@ -864,7 +1282,8 @@
     renderChrome();
     for (const id of ids) {
       if (game !== g || g.over) break;
-      await doTap(g, id);
+      const r1 = await doTap(g, id);
+      if (r1 && r1.shooed) { await sleep(200); await doTap(g, id); }
       await sleep(260);
     }
     g.busy = false;
@@ -1283,7 +1702,7 @@
     add(sheet, btn('reset', 'Reset progress', () => {
       confirmDialog('Reset all progress?', 'Levels, stamps, coins, the island, postcards, albums, letters and the daily streak go back to the start. Settings stay as they are.', 'Reset progress', 'Cancel', () => {
         M('reset');
-        startLevel(1);
+        showWelcome();
       });
     }, { cls: 'btn-big btn-danger' }));
     add(sheet, el('p', 'sheet-text dim', (SS.TITLE || '') + ' ' + (SS.VERSION || '') + '. Everything is saved on this device only.'));
@@ -1297,6 +1716,7 @@
   function showScreen(name, arg) {
     switch (name) {
       case 'home': goHome(); break;
+      case 'welcome': showWelcome(); break;
       case 'albums': showAlbums(arg); break;
       case 'settings': showSettings(); break;
       case 'daily': openDaily(); break;
@@ -1346,18 +1766,20 @@
       if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(refit, () => {});
       if (doc.fonts && doc.fonts.addEventListener) doc.fonts.addEventListener('loadingdone', refit);
     } catch (e) { /* */ }
-    // First launch goes straight to level 1, with the hand and no text.
-    if (meta().firstRun) startLevel(1);
-    else goHome();
+    if (SS.bus) SS.bus.on('artReady', () => { if (welcomeEl) layoutWelcome(); });
+    // Every launch opens on the welcome page (build 2); its Start takes a first-time player to level 1 with the hand.
+    showWelcome();
   }
 
   const UI = SS.ui = {
     ARM_MS: 350,
     init, startLevel, goHome, showScreen, toast, dialog,
+    showWelcome, holdLetter, welcomeWaiting,
     closeDialog: () => closeDialog(),
     refit,
     attemptInfo: () => (game ? attemptInfo(game) : null),
     // test hooks
-    _game: () => game, _screen: () => screen, _tap: (id) => game && tapLetter(game, id)
+    _game: () => game, _screen: () => screen, _tap: (id) => game && tapLetter(game, id),
+    _held: () => heldLetter, _art: () => ({ frac: artFrac, done: artDone })
   };
 })(globalThis.SS = globalThis.SS || {});

@@ -3,64 +3,84 @@
 Bot: tools/bot.js, 200 plays per level, slip chance 0.08 per tap, face-down and parcel-stack seals unknown until they come free, one free Undo used on its first slip from level 16. "No slips" = 100 plays of the same bot with no slips (re-dealt above 98% from level 16, demo levels exempt).
 Peak = perfect-play satchel peak proved by the solver (smallest satchel that wins). Free = letters free at the start. Layers = most letters stacked on one cell. Tide in seconds from the human time model (target / limit).
 
-| Lv | Role | Shape | Letters | Types | Layers | Free | Peak | Face-down | Stacks | Twine | Bot win | No slips | Target | Median taps | Tide |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | tutorial | hourglass | 9 | 2 | 2 | 4 | 3 | 0 | 0 | 0 | 100.0% | - | 100.0%-100.0% | 9 | none |
-| 2 | tutorial | ring | 12 | 3 | 2 | 4 | 3 | 0 | 0 | 0 | 100.0% | - | 100.0%-100.0% | 12 | none |
-| 3 | tutorial | trays | 12 | 3 | 2 | 4 | 3 | 0 | 0 | 0 | 100.0% | - | 100.0%-100.0% | 12 | none |
-| 4 | core | diamond | 27 | 4 | 3 | 9 | 3 | 0 | 0 | 0 | 94.0% | - | 86.0%-95.0% | 27 | none |
-| 5 | core | shelves | 33 | 4 | 2 | 7 | 3 | 0 | 0 | 0 | 87.0% | - | 86.0%-95.0% | 33 | none |
-| 6 | core | crown | 27 | 4 | 2 | 6 | 4 | 0 | 0 | 0 | 94.0% | - | 86.0%-95.0% | 27 | none |
-| 7 | core | pyramid | 30 | 4 | 3 | 6 | 3 | 0 | 0 | 0 | 90.5% | - | 86.0%-95.0% | 30 | none |
-| 8 | core | heap | 36 | 4 | 3 | 6 | 3 | 0 | 0 | 0 | 90.5% | - | 86.0%-95.0% | 36 | none |
-| 9 | spike | arch | 36 | 4 | 3 | 6 | 3 | 0 | 0 | 0 | 88.5% | - | 85.0%-89.0% | 36 | none |
-| 10 | breather | heart | 39 | 4 | 3 | 6 | 4 | 0 | 0 | 0 | 91.0% | - | 91.0%-95.0% | 39 | none |
-| 11 | core | hourglass | 42 | 5 | 2 | 14 | 3 | 0 | 0 | 0 | 88.0% | - | 86.0%-95.0% | 42 | bonus 59 |
-| 12 | core | diamond | 39 | 5 | 3 | 10 | 3 | 0 | 0 | 0 | 94.5% | - | 86.0%-95.0% | 39 | bonus 55 |
-| 13 | core | heap | 45 | 5 | 3 | 8 | 3 | 0 | 0 | 0 | 93.5% | - | 86.0%-95.0% | 45 | bonus 63 |
-| 14 | spike | trays | 45 | 5 | 3 | 8 | 3 | 0 | 0 | 0 | 85.5% | - | 85.0%-89.0% | 45 | bonus 63 |
-| 15 | breather | crown | 45 | 5 | 2 | 9 | 3 | 0 | 0 | 0 | 91.0% | - | 91.0%-95.0% | 45 | bonus 63 |
-| 16 | demo (facedown) | pyramid | 42 | 5 | 4 | 9 | 4 | 5 | 0 | 0 | 98.5% | - | 92.0%-100.0% | 42 | none |
-| 17 | practice | arch | 42 | 5 | 4 | 5 | 5 | 4 | 0 | 0 | 86.5% | 87.0% | 84.0%-92.0% | 42 | none |
-| 18 | practice | butterfly | 48 | 5 | 4 | 8 | 4 | 7 | 0 | 0 | 86.0% | 93.0% | 84.0%-92.0% | 48 | none |
-| 19 | spike | heap | 51 | 5 | 3 | 4 | 5 | 3 | 0 | 0 | 70.5% | 64.0% | 70.0%-76.0% | 51 | bonus 76 |
-| 20 | breather | columns | 42 | 5 | 3 | 9 | 4 | 6 | 0 | 0 | 85.0% | 91.0% | 84.0%-90.0% | 42 | bonus 68 |
-| 21 | core | trays | 48 | 5 | 3 | 7 | 4 | 5 | 0 | 0 | 83.0% | 90.0% | 74.0%-88.0% | 48 | bonus 75 |
-| 22 | core | butterfly | 54 | 5 | 3 | 8 | 4 | 3 | 0 | 0 | 79.5% | 87.0% | 74.0%-88.0% | 54 | bonus 80 |
-| 23 | core | fan | 54 | 6 | 3 | 9 | 4 | 7 | 0 | 0 | 83.5% | 91.0% | 74.0%-88.0% | 54 | bonus 93 |
-| 24 | spike | diamond | 57 | 6 | 3 | 6 | 4 | 3 | 0 | 0 | 73.5% | 82.0% | 70.0%-76.0% | 57 | bonus 91 |
-| 25 | breather | pyramid | 45 | 6 | 4 | 9 | 4 | 6 | 0 | 0 | 88.0% | 95.0% | 84.0%-90.0% | 45 | limit 77 / 116 |
-| 26 | demo (stack) | hourglass | 42 | 5 | 3 | 11 | 4 | 0 | 3x3 | 0 | 100.0% | - | 92.0%-100.0% | 42 | none |
-| 27 | practice | columns | 63 | 6 | 4 | 11 | 4 | 5 | 3x2 | 0 | 87.0% | 94.0% | 84.0%-92.0% | 63 | none |
-| 28 | practice | fan | 63 | 6 | 3 | 8 | 4 | 5 | 2x3 | 0 | 84.5% | 88.0% | 84.0%-92.0% | 63 | none |
-| 29 | core | heap | 63 | 6 | 3 | 8 | 4 | 8 | 2x2 | 0 | 75.0% | 96.0% | 74.0%-88.0% | 63 | limit 111 / 166 |
-| 30 | spike | trays | 63 | 6 | 4 | 7 | 4 | 3 | 3x3 | 0 | 73.0% | 79.0% | 70.0%-76.0% | 63 | limit 109 / 164 |
-| 31 | breather | hourglass | 60 | 6 | 4 | 10 | 4 | 10 | 1x2 | 0 | 80.5% | 95.0% | 78.0%-85.0% | 60 | limit 108 / 162 |
-| 32 | core | butterfly | 57 | 6 | 4 | 11 | 4 | 7 | 2x3 | 0 | 66.5% | 66.0% | 64.0%-82.0% | 57 | limit 103 / 155 |
-| 33 | core | crown | 63 | 6 | 4 | 7 | 5 | 6 | 2x2 | 0 | 78.5% | 87.0% | 64.0%-82.0% | 63 | limit 108 / 162 |
-| 34 | core | fan | 60 | 6 | 4 | 10 | 4 | 10 | 1x3 | 0 | 80.5% | 81.0% | 64.0%-82.0% | 60 | limit 109 / 164 |
-| 35 | spike | diamond | 66 | 6 | 4 | 8 | 5 | 9 | 2x2 | 0 | 65.5% | 77.0% | 60.0%-66.0% | 66 | limit 117 / 175 |
-| 36 | demo (twine) | butterfly | 57 | 6 | 4 | 10 | 4 | 0 | 0 | 3 | 89.5% | - | 88.0%-98.0% | 57 | none |
-| 37 | practice | heart | 69 | 6 | 4 | 8 | 4 | 9 | 3x2 | 3 | 76.5% | 79.0% | 76.0%-86.0% | 69 | none |
-| 38 | practice | crown | 72 | 6 | 4 | 12 | 4 | 4 | 3x3 | 3 | 84.5% | 95.0% | 76.0%-86.0% | 72 | none |
-| 39 | core | trays | 69 | 7 | 4 | 12 | 4 | 4 | 3x2 | 4 | 65.0% | 92.0% | 64.0%-82.0% | 69 | limit 124 / 185 |
-| 40 | spike | heap | 72 | 7 | 4 | 11 | 4 | 10 | 3x3 | 2 | 65.0% | 75.0% | 60.0%-66.0% | 72 | limit 142 / 213 |
-| 41 | breather | hourglass | 57 | 6 | 4 | 9 | 4 | 8 | 3x2 | 5 | 83.5% | 94.0% | 78.0%-85.0% | 57 | limit 103 / 139 |
-| 42 | core | heart | 72 | 7 | 4 | 11 | 4 | 8 | 2x3 | 3 | 78.5% | 97.0% | 64.0%-82.0% | 72 | limit 136 / 184 |
-| 43 | core | diamond | 75 | 7 | 4 | 11 | 4 | 7 | 3x2 | 4 | 71.5% | 95.0% | 64.0%-82.0% | 75 | limit 138 / 186 |
-| 44 | core | heap | 78 | 7 | 4 | 9 | 4 | 5 | 3x3 | 2 | 67.0% | 89.0% | 64.0%-82.0% | 78 | limit 144 / 195 |
-| 45 | spike | crown | 78 | 7 | 4 | 10 | 4 | 10 | 2x2 | 3 | 62.5% | 67.0% | 60.0%-66.0% | 78 | limit 146 / 197 |
+From level 46 the gull lands on one free letter after every 10th letter tap made while it is away (a tap on it shoos it; no slot used). The bot plays as if it weren't there and spends one tap shooing it when the letter it wants is under it, so Median taps from 46 include its shoo taps (Shoos = median shoo taps in won plays) and the gull never changes a bot or solver result. Tide limits from 46 add 0.8 s per possible shoo (one per 10 letters) to the human time model.
+
+| Lv | Role | Shape | Letters | Types | Layers | Free | Peak | Face-down | Stacks | Twine | Bot win | No slips | Target | Median taps | Tide | Shoos |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | tutorial | hourglass | 9 | 2 | 2 | 4 | 3 | 0 | 0 | 0 | 100.0% | - | 100.0%-100.0% | 9 | none | - |
+| 2 | tutorial | ring | 12 | 3 | 2 | 4 | 3 | 0 | 0 | 0 | 100.0% | - | 100.0%-100.0% | 12 | none | - |
+| 3 | tutorial | trays | 12 | 3 | 2 | 4 | 3 | 0 | 0 | 0 | 100.0% | - | 100.0%-100.0% | 12 | none | - |
+| 4 | core | diamond | 27 | 4 | 3 | 9 | 3 | 0 | 0 | 0 | 94.0% | - | 86.0%-95.0% | 27 | none | - |
+| 5 | core | shelves | 33 | 4 | 2 | 7 | 3 | 0 | 0 | 0 | 87.0% | - | 86.0%-95.0% | 33 | none | - |
+| 6 | core | crown | 27 | 4 | 2 | 6 | 4 | 0 | 0 | 0 | 94.0% | - | 86.0%-95.0% | 27 | none | - |
+| 7 | core | pyramid | 30 | 4 | 3 | 6 | 3 | 0 | 0 | 0 | 90.5% | - | 86.0%-95.0% | 30 | none | - |
+| 8 | core | heap | 36 | 4 | 3 | 6 | 3 | 0 | 0 | 0 | 90.5% | - | 86.0%-95.0% | 36 | none | - |
+| 9 | spike | arch | 36 | 4 | 3 | 6 | 3 | 0 | 0 | 0 | 88.5% | - | 85.0%-89.0% | 36 | none | - |
+| 10 | breather | heart | 39 | 4 | 3 | 6 | 4 | 0 | 0 | 0 | 91.0% | - | 91.0%-95.0% | 39 | none | - |
+| 11 | core | hourglass | 42 | 5 | 2 | 14 | 3 | 0 | 0 | 0 | 88.0% | - | 86.0%-95.0% | 42 | bonus 59 | - |
+| 12 | core | diamond | 39 | 5 | 3 | 10 | 3 | 0 | 0 | 0 | 94.5% | - | 86.0%-95.0% | 39 | bonus 55 | - |
+| 13 | core | heap | 45 | 5 | 3 | 8 | 3 | 0 | 0 | 0 | 93.5% | - | 86.0%-95.0% | 45 | bonus 63 | - |
+| 14 | spike | trays | 45 | 5 | 3 | 8 | 3 | 0 | 0 | 0 | 85.5% | - | 85.0%-89.0% | 45 | bonus 63 | - |
+| 15 | breather | crown | 45 | 5 | 2 | 9 | 3 | 0 | 0 | 0 | 91.0% | - | 91.0%-95.0% | 45 | bonus 63 | - |
+| 16 | demo (facedown) | pyramid | 42 | 5 | 4 | 9 | 4 | 5 | 0 | 0 | 98.5% | - | 92.0%-100.0% | 42 | none | - |
+| 17 | practice | arch | 42 | 5 | 4 | 5 | 5 | 4 | 0 | 0 | 86.5% | 87.0% | 84.0%-92.0% | 42 | none | - |
+| 18 | practice | butterfly | 48 | 5 | 4 | 8 | 4 | 7 | 0 | 0 | 86.0% | 93.0% | 84.0%-92.0% | 48 | none | - |
+| 19 | spike | heap | 51 | 5 | 3 | 4 | 5 | 3 | 0 | 0 | 70.5% | 64.0% | 70.0%-76.0% | 51 | bonus 76 | - |
+| 20 | breather | columns | 42 | 5 | 3 | 9 | 4 | 6 | 0 | 0 | 85.0% | 91.0% | 84.0%-90.0% | 42 | bonus 68 | - |
+| 21 | core | trays | 48 | 5 | 3 | 7 | 4 | 5 | 0 | 0 | 83.0% | 90.0% | 74.0%-88.0% | 48 | bonus 75 | - |
+| 22 | core | butterfly | 54 | 5 | 3 | 8 | 4 | 3 | 0 | 0 | 79.5% | 87.0% | 74.0%-88.0% | 54 | bonus 80 | - |
+| 23 | core | fan | 54 | 6 | 3 | 9 | 4 | 7 | 0 | 0 | 83.5% | 91.0% | 74.0%-88.0% | 54 | bonus 93 | - |
+| 24 | spike | diamond | 57 | 6 | 3 | 6 | 4 | 3 | 0 | 0 | 73.5% | 82.0% | 70.0%-76.0% | 57 | bonus 91 | - |
+| 25 | breather | pyramid | 45 | 6 | 4 | 9 | 4 | 6 | 0 | 0 | 88.0% | 95.0% | 84.0%-90.0% | 45 | limit 77 / 116 | - |
+| 26 | demo (stack) | hourglass | 42 | 5 | 3 | 11 | 4 | 0 | 3x3 | 0 | 100.0% | - | 92.0%-100.0% | 42 | none | - |
+| 27 | practice | columns | 63 | 6 | 4 | 11 | 4 | 5 | 3x2 | 0 | 87.0% | 94.0% | 84.0%-92.0% | 63 | none | - |
+| 28 | practice | fan | 63 | 6 | 3 | 8 | 4 | 5 | 2x3 | 0 | 84.5% | 88.0% | 84.0%-92.0% | 63 | none | - |
+| 29 | core | heap | 63 | 6 | 3 | 8 | 4 | 8 | 2x2 | 0 | 75.0% | 96.0% | 74.0%-88.0% | 63 | limit 111 / 166 | - |
+| 30 | spike | trays | 63 | 6 | 4 | 7 | 4 | 3 | 3x3 | 0 | 73.0% | 79.0% | 70.0%-76.0% | 63 | limit 109 / 164 | - |
+| 31 | breather | hourglass | 60 | 6 | 4 | 10 | 4 | 10 | 1x2 | 0 | 80.5% | 95.0% | 78.0%-85.0% | 60 | limit 108 / 162 | - |
+| 32 | core | butterfly | 57 | 6 | 4 | 11 | 4 | 7 | 2x3 | 0 | 66.5% | 66.0% | 64.0%-82.0% | 57 | limit 103 / 155 | - |
+| 33 | core | crown | 63 | 6 | 4 | 7 | 5 | 6 | 2x2 | 0 | 78.5% | 87.0% | 64.0%-82.0% | 63 | limit 108 / 162 | - |
+| 34 | core | fan | 60 | 6 | 4 | 10 | 4 | 10 | 1x3 | 0 | 80.5% | 81.0% | 64.0%-82.0% | 60 | limit 109 / 164 | - |
+| 35 | spike | diamond | 66 | 6 | 4 | 8 | 5 | 9 | 2x2 | 0 | 65.5% | 77.0% | 60.0%-66.0% | 66 | limit 117 / 175 | - |
+| 36 | demo (twine) | butterfly | 57 | 6 | 4 | 10 | 4 | 0 | 0 | 3 | 89.5% | - | 88.0%-98.0% | 57 | none | - |
+| 37 | practice | heart | 69 | 6 | 4 | 8 | 4 | 9 | 3x2 | 3 | 76.5% | 79.0% | 76.0%-86.0% | 69 | none | - |
+| 38 | practice | crown | 72 | 6 | 4 | 12 | 4 | 4 | 3x3 | 3 | 84.5% | 95.0% | 76.0%-86.0% | 72 | none | - |
+| 39 | core | trays | 69 | 7 | 4 | 12 | 4 | 4 | 3x2 | 4 | 65.0% | 92.0% | 64.0%-82.0% | 69 | limit 124 / 185 | - |
+| 40 | spike | heap | 72 | 7 | 4 | 11 | 4 | 10 | 3x3 | 2 | 65.0% | 75.0% | 60.0%-66.0% | 72 | limit 142 / 213 | - |
+| 41 | breather | hourglass | 57 | 6 | 4 | 9 | 4 | 8 | 3x2 | 5 | 83.5% | 94.0% | 78.0%-85.0% | 57 | limit 103 / 139 | - |
+| 42 | core | heart | 72 | 7 | 4 | 11 | 4 | 8 | 2x3 | 3 | 78.5% | 97.0% | 64.0%-82.0% | 72 | limit 136 / 184 | - |
+| 43 | core | diamond | 75 | 7 | 4 | 11 | 4 | 7 | 3x2 | 4 | 71.5% | 95.0% | 64.0%-82.0% | 75 | limit 138 / 186 | - |
+| 44 | core | heap | 78 | 7 | 4 | 9 | 4 | 5 | 3x3 | 2 | 67.0% | 89.0% | 64.0%-82.0% | 78 | limit 144 / 195 | - |
+| 45 | spike | crown | 78 | 7 | 4 | 10 | 4 | 10 | 2x2 | 3 | 62.5% | 67.0% | 60.0%-66.0% | 78 | limit 146 / 197 | - |
+| 46 | demo (gull) | fan | 66 | 7 | 4 | 7 | 5 | 0 | 0 | 0 | 80.0% | - | 80.0%-92.0% | 69 | none | 3 |
+| 47 | practice | heart | 66 | 7 | 4 | 7 | 5 | 4 | 3x2 | 2 | 75.5% | 77.0% | 72.0%-80.0% | 71 | none | 5 |
+| 48 | practice | hourglass | 69 | 7 | 4 | 6 | 5 | 8 | 3x2 | 2 | 75.5% | 94.0% | 72.0%-80.0% | 74 | none | 5 |
+| 49 | core | fan | 69 | 7 | 4 | 7 | 5 | 4 | 3x2 | 4 | 60.5% | 82.0% | 60.0%-78.0% | 73 | limit 128 / 173 | 4 |
+| 50 | spike | crown | 72 | 7 | 4 | 5 | 5 | 8 | 2x3 | 3 | 55.5% | 77.0% | 55.0%-61.0% | 76 | limit 142 / 191 | 5 |
+| 51 | breather | hourglass | 66 | 7 | 4 | 8 | 5 | 8 | 1x3 | 3 | 77.5% | 80.0% | 74.0%-80.0% | 70 | limit 128 / 173 | 4 |
+| 52 | core | heart | 72 | 7 | 4 | 6 | 5 | 7 | 3x3 | 2 | 65.5% | 92.0% | 60.0%-78.0% | 77 | limit 143 / 193 | 5 |
+| 53 | core | trays | 75 | 7 | 4 | 7 | 5 | 4 | 2x3 | 4 | 65.0% | 78.0% | 60.0%-78.0% | 79 | limit 141 / 190 | 5 |
+| 54 | core | diamond | 75 | 7 | 4 | 6 | 5 | 6 | 3x3 | 4 | 67.5% | 88.0% | 60.0%-78.0% | 79 | limit 147 / 198 | 5 |
+| 55 | spike | crown | 78 | 7 | 4 | 8 | 5 | 4 | 3x3 | 4 | 58.0% | 80.0% | 55.0%-61.0% | 83 | limit 149 / 201 | 5 |
+| 56 | breather | heap | 72 | 7 | 4 | 6 | 5 | 4 | 2x3 | 3 | 75.0% | 86.0% | 74.0%-80.0% | 77 | limit 136 / 183 | 5 |
+| 57 | core | trays | 75 | 7 | 4 | 7 | 5 | 3 | 3x3 | 2 | 74.0% | 75.0% | 60.0%-78.0% | 80 | limit 142 / 192 | 5 |
+| 58 | core | diamond | 78 | 7 | 4 | 7 | 5 | 3 | 3x3 | 3 | 74.0% | 86.0% | 60.0%-78.0% | 83 | limit 147 / 198 | 6 |
+| 59 | core | heap | 78 | 7 | 4 | 11 | 5 | 3 | 3x2 | 2 | 65.5% | 61.0% | 60.0%-78.0% | 83 | limit 143 / 192 | 5 |
+| 60 | spike | trays | 78 | 7 | 4 | 9 | 5 | 8 | 1x3 | 3 | 59.0% | 65.0% | 55.0%-61.0% | 83 | limit 149 / 201 | 6 |
 
 ## Bands achieved
 
-| Levels | Letters | Types | Layers | Peak | Bot win (all) | Bot win (without the 3 new-piece demos) | Plan target |
+| Levels | Letters | Types | Layers | Peak | Bot win (all) | Bot win (without the new-piece demos) | Plan target |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1-3 | 9-12 | 2-3 | 2-2 | 3-3 | 100.0%-100.0% | 100.0%-100.0% | 100% |
 | 4-15 | 27-45 | 4-5 | 2-3 | 3-4 | 85.5%-94.5% | 85.5%-94.5% | 85-95% |
 | 16-30 | 42-63 | 5-6 | 3-4 | 4-5 | 70.5%-100.0% | 70.5%-88.0% | 70-90% |
 | 31-45 | 57-78 | 6-7 | 4-4 | 4-5 | 62.5%-89.5% | 62.5%-84.5% | 60-85% |
+| 46-60 | 66-78 | 7-7 | 4-4 | 5-5 | 55.5%-80.0% | 55.5%-77.5% | 55-80% |
 
-Per role targets: spikes sit at the bottom of their band, breathers near the top; new-piece demos (16, 26, 36) are deliberately easier than their band (92-100%, 92-100%, 88-98%); practice levels are in the upper half. Level 4-15 use 4-5 seals because 3 seals can never fill a 7-slot satchel (no fail possible).
+Per role targets: spikes sit at the bottom of their band, breathers near the top; new-piece demos (16, 26, 36, 46) are deliberately easier than their band (92-100%, 92-100%, 88-98%, 80-92%); practice levels are in the upper half. Level 4-15 use 4-5 seals because 3 seals can never fill a 7-slot satchel (no fail possible). Levels 46-60: spikes 50, 55, 60 (55-61%), breathers 51, 56 (74-80%), core 60-78%, practice 47-48 72-80%; peak 6 was tried first on the spikes, else 5.
+
+Levels 46-60 (build 2) came from a pool of about 680 candidate tables (tools/gen-levels.js --pool-sample, 4 seeds in parallel, then --pool-pick): the walk over the dials used for 1-45 almost never met a proved peak of 5 and the bot band at once. Peak-5 tables with the bot in range need few free letters (4-7), a high interleave and tall cells; above about 81 letters the bot fell under 50% on nearly every table, so the ramp tops out at 78 letters (60 asked for 81 and stepped down). Peak 6 was tried first on the spikes: 8 of the pool's tables proved peak 6, none with the bot above 50%, so every level from 46 is peak 5. The peak is proved from a satchel of 4 up (4 exhausted, 5 wins), which also rules out 3.
 
 ## Sealed-letter puzzles
 
@@ -117,3 +137,18 @@ Per role targets: spikes sit at the bottom of their band, breathers near the top
 - L43: 3 none 12588 nodes 3 ms; 4 found 1282 nodes 0 ms
 - L44: 3 none 44347 nodes 14 ms; 4 found 1581 nodes 1 ms
 - L45: 3 none 1463972 nodes 557 ms; 4 found 4405 nodes 1 ms
+- L46: 4 none 277175 nodes 447 ms; 5 found 735 nodes 0 ms
+- L47: 4 none 34567 nodes 47 ms; 5 found 1899 nodes 5 ms
+- L48: 4 none 37326 nodes 36 ms; 5 found 11990 nodes 19 ms
+- L49: 4 none 53061 nodes 46 ms; 5 found 2839 nodes 1 ms
+- L50: 4 none 19917 nodes 8 ms; 5 found 11665 nodes 6 ms
+- L51: 4 none 20955 nodes 8 ms; 5 found 1700 nodes 1 ms
+- L52: 4 none 690 nodes 1 ms; 5 found 5896 nodes 10 ms
+- L53: 4 none 238365 nodes 198 ms; 5 found 865 nodes 0 ms
+- L54: 4 none 9375 nodes 3 ms; 5 found 961 nodes 0 ms
+- L55: 4 none 379297 nodes 422 ms; 5 found 1272 nodes 0 ms
+- L56: 4 none 33387 nodes 39 ms; 5 found 427 nodes 0 ms
+- L57: 4 none 27233 nodes 12 ms; 5 found 1104 nodes 0 ms
+- L58: 4 none 3104 nodes 1 ms; 5 found 873 nodes 0 ms
+- L59: 4 none 1504437 nodes 1522 ms; 5 found 4156 nodes 8 ms
+- L60: 4 none 865495 nodes 864 ms; 5 found 1012 nodes 0 ms
