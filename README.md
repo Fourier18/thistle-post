@@ -18,7 +18,7 @@ The game opens on a welcome screen with Thistle, a Start button and the main opt
 
 There are 60 levels.
 
-Every version keeps a play log on your device (one line per attempt: level, result, taps and time). Settings > Send play log opens your share menu with the log as a file, so you can send it to Claude to tune the levels.
+Every version keeps a play log on your device (one line per attempt: level, result, taps and time). Each play is also sent by itself to the developer's play log form whenever the phone is online (plays made offline wait and go later). Settings > Send play log opens your share menu with the whole log as a file.
 
 The Daily Postmark is one shared puzzle a day. Seal colours always come with an emblem, so the game works with colour blindness.
 

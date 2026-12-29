@@ -1703,7 +1703,9 @@
     const nPlays = PL && PL.count ? PL.count() : 0, nNew = PL && PL.unsent ? PL.unsent() : 0;
     add(sheet, el('p', 'sheet-text', (nPlays === 1 ? '1 play' : nPlays + ' plays') + ' saved on this device'
       + (nPlays ? (nNew ? ', ' + nNew + ' not sent yet.' : ', all sent.') : '.')));
-    add(sheet, el('p', 'sheet-text dim', 'Send it to Claude to tune the levels. It opens your share menu with the log as a file.'));
+    add(sheet, el('p', 'sheet-text dim', 'Each play also goes to your play log form by itself when the phone is online.'
+      + (PL && PL.formUnsent && PL.formUnsent() ? ' ' + PL.formUnsent() + ' waiting to go.' : '')
+      + ' Send play log opens your share menu with the whole log as a file.'));
     add(sheet, btn('send-playlog', 'Send play log', async () => {
       if (!PL || !PL.send) { toast('The play log is not ready'); return; }
       if (!nPlays) { toast('No plays saved yet'); return; }

@@ -2,6 +2,8 @@
    Saves one record per finished attempt (win, satchel, tide, left) on this device in every version (Pages site,
    installed app, Claude page), so the player can send it with "Send play log" in Settings. On the Claude page it
    also goes to the artifact's own database collection "plays" via window.claude.use('db'), with a queue as fallback.
+   Every record is also posted in the background to Joshua's Google Form (FORM below); records that can't be sent
+   (offline) stay marked unsent and go on the next open or when the phone is back online. Never blocks the game.
    Record: {at, v, mode, level, band, result, taps, tapTimes (ms since the deal, every tap), secs, peak, cap,
             continues, undos, boosters {return, nose}, tide {kind, target, limit}, calm}
    An attempt starts at 'levelStart'. A fail is logged at once; a continue after it reopens the same attempt,
@@ -12,6 +14,10 @@
   const LKEY = 'ss.playlog.local.v1';      // every record, kept on this device (overseer, Dec 29)
   const SKEY = 'ss.playlog.sent.v1';       // how many of them have been sent with "Send play log"
   const LOCAL_MAX = 1000;
+  const FKEY = 'ss.playlog.form.v1';       // ids of records already posted to the form
+  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScaUR_ki4sBqw53oiicYDeNYYXtuatYTSIbqQOokoAD3YgjWg/formResponse';
+  const F_GAME = 'entry.1989775646', F_VER = 'entry.1667316869', F_REC = 'entry.959500977';
+  let sending = false;
   let db = null, cur = null;
 
   function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
@@ -37,6 +43,27 @@
     if (dropped > 0) { try { globalThis.localStorage.setItem(SKEY, String(Math.max(0, sentCount() - dropped))); } catch (e) { /* blocked */ } }
   }
 
+  function readF() { try { return JSON.parse(globalThis.localStorage.getItem(FKEY) || '[]') || []; } catch (e) { return []; } }
+  function writeF(ids) { try { globalThis.localStorage.setItem(FKEY, JSON.stringify(ids.slice(-LOCAL_MAX * 2))); } catch (e) { /* blocked */ } }
+  function formUnsent() { const done = new Set(readF()); return readL().filter(r => r && r.id && !done.has(r.id)); }
+  // Posts unsent records to the form one at a time, in the background. A no-cors post can't read the reply,
+  // so a record counts as sent once the request goes out without a network error.
+  async function flushForm() {
+    if (sending || typeof fetch !== 'function') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    sending = true;
+    try {
+      for (const r of formUnsent()) {
+        const body = new URLSearchParams();
+        body.set(F_GAME, SS.TITLE || 'Thistle Post'); body.set(F_VER, String(r.v || SS.VERSION || '')); body.set(F_REC, JSON.stringify(r));
+        try { await fetch(FORM, { method: 'POST', mode: 'no-cors', body }); }
+        catch (e) { break; }                          // offline or blocked: try again later
+        const ids = readF(); ids.push(r.id); writeF(ids);
+      }
+    } finally { sending = false; }
+  }
+  function soonFlush(ms) { try { setTimeout(() => { flushForm().catch(() => {}); }, ms || 0); } catch (e) { /* no timers */ } }
+
   function begin(d) {
     if (cur && !cur.logged && cur.taps > 0) record('left');
     const def = (d && d.def) || {};
@@ -61,6 +88,7 @@
     };
     const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
     keepLocal(id, rec);
+    soonFlush(300);
     const onClaude = typeof window !== 'undefined' && window.claude && typeof window.claude.use === 'function';
     if (db) save(id, rec); else if (onClaude) { const q = readQ(); q.push({ id, rec }); writeQ(q); }
     return rec;
@@ -96,7 +124,11 @@
       bus.on('win', () => record('win'));
       bus.on('fail', d => { if (cur) { record(d && d.kind === 'tide' ? 'tide' : 'satchel'); cur.failed = true; } });
       bus.on('scene', d => { const n = d && d.name; if (n && n !== 'level' && n !== 'daily' && n !== 'letter') { leaveIfOpen(); } });
-      if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', leaveIfOpen);
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('pagehide', leaveIfOpen);
+        window.addEventListener('online', () => soonFlush(500));
+      }
+      soonFlush(4000);                                // records already on the phone go once, a few seconds after opening
       const c = (typeof window !== 'undefined') && window.claude;
       if (c && typeof c.use === 'function') {
         try { Promise.resolve(c.use('db')).then(d => { if (d) { db = d; flush(); } }).catch(() => {}); } catch (e) { /* no db */ }
@@ -111,6 +143,8 @@
       return JSON.stringify({ game: SS.TITLE, v: SS.VERSION, sentAt: new Date().toISOString(),
         from: (typeof location !== 'undefined' && location.host) || 'file', count: plays.length, plays });
     },
+    formUnsent: () => formUnsent().length,
+    _flushForm: flushForm,
     markSent(n) { try { globalThis.localStorage.setItem(SKEY, String(n == null ? readL().length : n)); } catch (e) { /* blocked */ } },
     // Opens the share sheet with the log as a file (or text); falls back to copying, then to a download.
     async send() {
