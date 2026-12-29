@@ -1698,6 +1698,21 @@
     add(sheet, hr);
     add(sheet, el('h3', 'sheet-sub', 'Purchases'));
     add(sheet, el('p', 'sheet-text', 'Spend: $0.00 (no purchases in this build)'));
+    add(sheet, el('h3', 'sheet-sub', 'Play log'));
+    const PL = SS.playlog;
+    const nPlays = PL && PL.count ? PL.count() : 0, nNew = PL && PL.unsent ? PL.unsent() : 0;
+    add(sheet, el('p', 'sheet-text', (nPlays === 1 ? '1 play' : nPlays + ' plays') + ' saved on this device'
+      + (nPlays ? (nNew ? ', ' + nNew + ' not sent yet.' : ', all sent.') : '.')));
+    add(sheet, el('p', 'sheet-text dim', 'Send it to Claude to tune the levels. It opens your share menu with the log as a file.'));
+    add(sheet, btn('send-playlog', 'Send play log', async () => {
+      if (!PL || !PL.send) { toast('The play log is not ready'); return; }
+      if (!nPlays) { toast('No plays saved yet'); return; }
+      const r = await PL.send();
+      if (r === 'copied') toast('Play log copied. Paste it to Claude');
+      else if (r === 'downloaded') toast('Play log saved as a file');
+      else if (r === 'failed') toast('Could not send the play log');
+      if (r !== 'cancelled' && r !== 'failed' && screen === 'settings') showSettings();
+    }, { cls: 'btn-big btn-primary', icon: 'share' }));
     add(sheet, el('h3', 'sheet-sub', 'Progress'));
     add(sheet, btn('reset', 'Reset progress', () => {
       confirmDialog('Reset all progress?', 'Levels, stamps, coins, the island, postcards, albums, letters and the daily streak go back to the start. Settings stay as they are.', 'Reset progress', 'Cancel', () => {
@@ -1705,7 +1720,7 @@
         showWelcome();
       });
     }, { cls: 'btn-big btn-danger' }));
-    add(sheet, el('p', 'sheet-text dim', (SS.TITLE || '') + ' ' + (SS.VERSION || '') + '. Everything is saved on this device only.'));
+    add(sheet, el('p', 'sheet-text dim', (SS.TITLE || '') + ' ' + (SS.VERSION || '') + '. Your progress and play log are saved on this device.'));
     const stats = el('div', 'top-stats'); add(stats, countsStats());
     setBars([homeButton(), titleBlock('Settings'), stats], [sheetO], []);
   }

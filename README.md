@@ -16,7 +16,11 @@ The game opens on a welcome screen with Thistle, a Start button and the main opt
 6. **Deliver.** Each win earns a stamp. Spend stamps on deliveries that restore Little Skerry's post office, bakery, lighthouse, croft and harbour, and collect the residents' reply postcards.
 7. **Write letters.** On the Writing Desk, choose paper, envelope, sealing wax, seal emblem and stamp, write a message, and send it as a link or a short code. The link opens the game at the address above, where your friend breaks the seal with a short puzzle that can't be lost, or simply taps "Just open it".
 
-There are 60 levels. The Daily Postmark is one shared puzzle a day. Seal colours always come with an emblem, so the game works with colour blindness.
+There are 60 levels.
+
+Every version keeps a play log on your device (one line per attempt: level, result, taps and time). Settings > Send play log opens your share menu with the log as a file, so you can send it to Claude to tune the levels.
+
+The Daily Postmark is one shared puzzle a day. Seal colours always come with an emblem, so the game works with colour blindness.
 
 ## Running it
 

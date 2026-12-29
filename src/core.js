@@ -2,7 +2,7 @@
 (function (SS) {
   'use strict';
   SS.TITLE = 'Thistle Post';           // working title; change here only (name check still pending)
-  SS.VERSION = '0.2.0';
+  SS.VERSION = '0.2.1';
   SS.PUBLIC_URL = 'https://fourier18.github.io/thistle-post/'; // the game's own page (GitHub Pages); letter links open here
   SS.COURIER = 'Thistle';
 

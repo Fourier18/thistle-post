@@ -105,7 +105,7 @@ setTimeout(() => {
   SS.bus.emit('levelStart', { levelId: 8, mode: 'level', def: { id: 8, band: 'normal', tide: { kind: 'none' } } });
   SS.bus.emit('tap', { id: 1 });
   SS.bus.emit('scene', { name: 'home' });
-  const q = SS.playlog._queue().map(x => x.rec);
+  const q = SS.playlog.all();
   ok(q.length === 3, 'three records: satchel fail, win after a continue, left', q.map(r => r.result));
   ok(q[0] && q[0].result === 'satchel' && q[0].taps === 5 && q[0].peak === 5 && q[0].undos === 1 && q[0].boosters.nose === 1, 'fail record', q[0]);
   ok(q[1] && q[1].result === 'win' && q[1].continues === 1 && q[1].taps === 6 && q[1].cap === 8 && q[1].tapTimes.length === 6 && q[1].tide.kind === 'bonus', 'win record', q[1]);

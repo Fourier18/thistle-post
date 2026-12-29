@@ -1,6 +1,7 @@
 /* Play log (ported from Jarlight, rebuilt on the event bus). OWNER: agent D.
-   Saves one record per finished attempt (win, satchel, tide, left) to the artifact's own database collection
-   "plays" via window.claude.use('db'), with a localStorage queue as fallback. Nothing else is sent anywhere.
+   Saves one record per finished attempt (win, satchel, tide, left) on this device in every version (Pages site,
+   installed app, Claude page), so the player can send it with "Send play log" in Settings. On the Claude page it
+   also goes to the artifact's own database collection "plays" via window.claude.use('db'), with a queue as fallback.
    Record: {at, v, mode, level, band, result, taps, tapTimes (ms since the deal, every tap), secs, peak, cap,
             continues, undos, boosters {return, nose}, tide {kind, target, limit}, calm}
    An attempt starts at 'levelStart'. A fail is logged at once; a continue after it reopens the same attempt,
@@ -8,11 +9,33 @@
 (function (SS) {
   'use strict';
   const QKEY = 'ss.playlog.queue.v1';
+  const LKEY = 'ss.playlog.local.v1';      // every record, kept on this device (overseer, Dec 29)
+  const SKEY = 'ss.playlog.sent.v1';       // how many of them have been sent with "Send play log"
+  const LOCAL_MAX = 1000;
   let db = null, cur = null;
 
   function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function readQ() { try { return JSON.parse(globalThis.localStorage.getItem(QKEY) || '[]') || []; } catch (e) { return []; } }
   function writeQ(q) { try { globalThis.localStorage.setItem(QKEY, JSON.stringify(q.slice(-500))); } catch (e) { /* full or blocked */ } }
+
+  function readL() { try { return JSON.parse(globalThis.localStorage.getItem(LKEY) || '[]') || []; } catch (e) { return []; } }
+  function writeL(list) {
+    list = list.slice(-LOCAL_MAX);
+    for (let tries = 0; tries < 6; tries++) {
+      try { globalThis.localStorage.setItem(LKEY, JSON.stringify(list)); return list; }
+      catch (e) {                                   // storage full: thin the oldest tap times, then drop the oldest records
+        if (tries < 2) list = list.map((r, i) => i < list.length / 2 ? Object.assign({}, r, { tapTimes: (r.tapTimes || []).slice(0, 50) }) : r);
+        else list = list.slice(Math.ceil(list.length / 4));
+      }
+    }
+    return list;
+  }
+  function sentCount() { try { return Math.max(0, parseInt(globalThis.localStorage.getItem(SKEY) || '0', 10) || 0); } catch (e) { return 0; } }
+  function keepLocal(id, rec) {
+    const before = readL(); const list = writeL(before.concat([Object.assign({ id }, rec)]));
+    const dropped = before.length + 1 - list.length;
+    if (dropped > 0) { try { globalThis.localStorage.setItem(SKEY, String(Math.max(0, sentCount() - dropped))); } catch (e) { /* blocked */ } }
+  }
 
   function begin(d) {
     if (cur && !cur.logged && cur.taps > 0) record('left');
@@ -37,7 +60,9 @@
       tide: Object.assign({}, g.tide), calm: g.calm
     };
     const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-    if (db) save(id, rec); else { const q = readQ(); q.push({ id, rec }); writeQ(q); }
+    keepLocal(id, rec);
+    const onClaude = typeof window !== 'undefined' && window.claude && typeof window.claude.use === 'function';
+    if (db) save(id, rec); else if (onClaude) { const q = readQ(); q.push({ id, rec }); writeQ(q); }
     return rec;
   }
 
@@ -76,6 +101,38 @@
       if (c && typeof c.use === 'function') {
         try { Promise.resolve(c.use('db')).then(d => { if (d) { db = d; flush(); } }).catch(() => {}); } catch (e) { /* no db */ }
       }
+    },
+    all: readL,
+    count: () => readL().length,
+    unsent: () => Math.max(0, readL().length - Math.min(sentCount(), readL().length)),
+    // The whole log as a JSON file body: {game, v, sentAt, device, plays:[...]}
+    exportText() {
+      const plays = readL();
+      return JSON.stringify({ game: SS.TITLE, v: SS.VERSION, sentAt: new Date().toISOString(),
+        from: (typeof location !== 'undefined' && location.host) || 'file', count: plays.length, plays });
+    },
+    markSent(n) { try { globalThis.localStorage.setItem(SKEY, String(n == null ? readL().length : n)); } catch (e) { /* blocked */ } },
+    // Opens the share sheet with the log as a file (or text); falls back to copying, then to a download.
+    async send() {
+      const text = this.exportText(), n = readL().length;
+      const name = (SS.TITLE || 'game').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-plays-' + new Date().toISOString().slice(0, 10) + '.json';
+      const nav = typeof navigator !== 'undefined' ? navigator : null;
+      try {
+        if (nav && nav.share && typeof File !== 'undefined') {
+          const file = new File([text], name, { type: 'application/json' });
+          if (!nav.canShare || nav.canShare({ files: [file] })) {
+            await nav.share({ files: [file], title: (SS.TITLE || '') + ' play log' });
+            this.markSent(n); return 'shared';
+          }
+        }
+        if (nav && nav.share) { await nav.share({ title: (SS.TITLE || '') + ' play log', text }); this.markSent(n); return 'shared'; }
+      } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+      try { if (nav && nav.clipboard && nav.clipboard.writeText) { await nav.clipboard.writeText(text); this.markSent(n); return 'copied'; } } catch (e) { /* fall through */ }
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove(); this.markSent(n); return 'downloaded';
+      } catch (e) { return 'failed'; }
     },
     _queue: readQ,
     _current: () => cur
